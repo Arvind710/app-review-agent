@@ -6,12 +6,16 @@ import re
 from app_review_insights.storage.db import Storage
 from app_review_insights.storage.models import ThemeRecord
 from app_review_insights.llm.groq_client import GroqClient
-from .models import LLMNoteResponse, WeeklyNote, GeneratedAction
+from collections import Counter
+
+from .models import LLMNoteResponse, WeeklyNote, GeneratedAction, PainPoint, PainPointsResponse
 from .select import (
     rank_by_volume, select_quotes, complaint_snippets, scope_to_week,
-    biggest_pain, week_mood, voice_snippets,
+    biggest_pain, week_mood, voice_snippets, complaint_pool, pain_quote,
 )
-from .note_prompt import SYSTEM_PROMPT, USER_PROMPT_TEMPLATE
+from .note_prompt import (
+    SYSTEM_PROMPT, USER_PROMPT_TEMPLATE, PAIN_SYSTEM_PROMPT, PAIN_USER_PROMPT_TEMPLATE,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -55,19 +59,50 @@ def claims_unsupported_rise(prose: str, stats: dict) -> bool:
     return not any(s.get("spike") for s in stats.values()) and bool(_RISE_WORDS.search(prose))
 
 
+def find_pain_points(pool, groq_client, k: int = 3, min_reviews: int = 3, max_words: int = 35) -> List[PainPoint]:
+    """The week's top k specific problems. The LLM groups the complaints; code
+    keeps only groups of at least `min_reviews` real reviews, gives each review to
+    one problem, takes each problem's theme from its reviews (majority), and
+    picks a verbatim quote. Counts are therefore countable reviews, not LLM claims."""
+    if len(pool) < min_reviews:
+        return []
+    lines = []
+    for i, (r, theme) in enumerate(pool):
+        words = r.text.strip().split()
+        lines.append(f'{i}: [{theme}] {" ".join(words[:max_words])}{"..." if len(words) > max_words else ""}')
+    try:
+        resp = groq_client.generate_structured(
+            PAIN_SYSTEM_PROMPT, PAIN_USER_PROMPT_TEMPLATE.format(complaints="\n".join(lines)), PainPointsResponse)
+    except Exception as e:
+        logger.warning("Pain point grouping failed; the pulse falls back to theme actions: %s", e)
+        return []
+    if not isinstance(resp, PainPointsResponse):
+        return []
+    used, out = set(), []
+    for g in resp.pain_points:
+        idx = [i for i in dict.fromkeys(g.review_indices) if 0 <= i < len(pool) and i not in used]
+        if len(idx) < min_reviews or not g.problem.strip():
+            continue
+        used.update(idx)
+        reviews = [pool[i][0] for i in idx]
+        theme = Counter(pool[i][1] for i in idx).most_common(1)[0][0]
+        out.append(PainPoint(problem=g.problem.strip().rstrip("."), theme=theme,
+                             review_ids=[r.review_id for r in reviews], quote=pain_quote(reviews)))
+    out.sort(key=lambda p: -len(p.review_ids))
+    return out[:k]
+
+
 def _mood_phrase(m: dict) -> str:
     if not m.get("total"):
         return "no reviews"
     share = m["complaints"] / m["total"]
     text = (f"{m['total']} reviews, average {m['avg_rating']:.1f} stars, "
             f"{share:.0%} complaints and {m['praise'] / m['total']:.0%} praise")
-    prev = m.get("prev_complaint_share")
-    if prev is not None:
-        diff = share - prev
-        trend = ("steady" if abs(diff) < 0.05 else "clearly up" if diff > 0 else "clearly down")
-        text += (f"; complaints were {prev:.0%} last week, so the overall mood is {trend}"
-                 + (" (a change under 5 points is normal weekly noise: do not call it a rise or a fall)"
-                    if trend == "steady" else ""))
+    usual, status = m.get("usual_complaint_share"), m.get("status")
+    if usual is not None and status in ("usual", "above", "below"):
+        text += {"usual": f"; complaints are at their usual level (usually {usual:.0%}): do not call it a rise or fall",
+                 "above": f"; complaints are clearly above their usual {usual:.0%}",
+                 "below": f"; complaints are clearly below their usual {usual:.0%}"}[status]
     return text
 
 
@@ -121,6 +156,10 @@ def generate_weekly_note(
     quotes = select_quotes(top_themes, storage, complaint_max_rating=complaint_max_rating)
     snippets = complaint_snippets(top_themes, storage, complaint_max_rating=complaint_max_rating)
     voice = voice_snippets(themes, storage, iso_week, complaint_max_rating)
+    excluded = non_actionable_themes if non_actionable_themes is not None else ["Overall Satisfaction"]
+    pool = complaint_pool(themes, storage, iso_week, excluded, complaint_max_rating)
+    pains = find_pain_points(pool, groq_client)
+    by_id = {r.review_id: r for r, _ in pool}
 
     top_labels = [t.label for t in top_themes]
 
@@ -132,6 +171,16 @@ def generate_weekly_note(
         if snippets.get(label):
             themes_context += "  Excerpts:\n" + "".join(f"    * {x}\n" for x in snippets[label])
 
+    if pains:
+        pains_context = ""
+        for i, p in enumerate(pains, 1):
+            pains_context += f"{i}. {p.problem} (theme: {p.theme}; {len(p.review_ids)} reviews)\n"
+            for rid in p.review_ids[:4]:
+                words = by_id[rid].text.split()
+                pains_context += f"    * {' '.join(words[:30])}{'...' if len(words) > 30 else ''}\n"
+        themes_context += ("\nTop pain points this week (specific problems, most reviews first). Write ONE action "
+                           "per pain point, in this order, each naming the fix for that problem; tag each with the "
+                           "pain point's theme:\n" + pains_context)
     user_prompt = USER_PROMPT_TEMPLATE.format(
         mood_context=_mood_phrase(mood),
         themes_context=themes_context,
@@ -151,8 +200,10 @@ def generate_weekly_note(
     if len(llm_response.note_prose.split()) > 40:
         llm_response.note_prose = truncate_to_word_count(llm_response.note_prose, 40)
 
-    # Post-generate action grounding (C5)
-    llm_response.actions = validate_action_grounding(llm_response.actions, top_labels)
+    # Post-generate action grounding (C5): an action is grounded in its pain point
+    # (whose theme may sit outside the top 3) or in a top theme
+    llm_response.actions = validate_action_grounding(
+        llm_response.actions, list(dict.fromkeys(top_labels + [p.theme for p in pains])))
     if len(llm_response.actions) < 3:
         logger.warning("Fewer than 3 actions generated. Pydantic should have caught this. Falling back.")
         while len(llm_response.actions) < 3:
@@ -175,8 +226,14 @@ def generate_weekly_note(
         biggest_pain=pain,
         users_praise=llm_response.users_praise.strip(),
         users_ask=llm_response.users_ask.strip(),
+        pain_points=pains,
     )
-    return fit_to_length(note, max_words)
+    for p, a in zip(note.pain_points, note.actions):
+        a.theme_label = p.theme
+    fit_to_length(note, max_words)
+    for p, a in zip(note.pain_points, note.actions):
+        p.action = a.action
+    return note
 
 
 def fit_to_length(note: WeeklyNote, max_words: int = 250) -> WeeklyNote:

@@ -72,3 +72,11 @@ CREATE TABLE IF NOT EXISTS filter_audit (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     run_id TEXT
 );
+
+-- The LLM's theme for a review the keyword matcher couldn't place. A review is
+-- classified once; later runs (each covers a 12-week window) reuse the label.
+CREATE TABLE IF NOT EXISTS review_labels (
+    review_id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);

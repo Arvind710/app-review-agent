@@ -133,3 +133,20 @@ def test_tracked_problems_per_100_reviews_and_verdicts():
     assert out["Support"].latest_action == "Hire agents" and len(out["Support"].flagged_weeks) == 2
     assert out["Trading"].verdict == "Improving" and round(out["Trading"].before) == 10 and round(out["Trading"].recent, 2) == 4.38
     assert out["Charts"].verdict == "Too early to tell"
+
+
+PAIN_NOTE = NEW_NOTE.replace("""## Three action ideas
+1. **[User Experience]** Keep the clean UI
+2. **[Trading Features]** Fix the price feed
+3. **[Customer Support]** Add live chat""", """## Top pain points and what to do
+1. **Price stops refreshing after update** · Trading Features · 14 reviews → Fix the price feed
+2. **Support never answers tickets** · Customer Support · 9 reviews → Add live chat
+3. **[App Performance]** Profile chart loading""")
+
+
+def test_parse_pain_point_lines():
+    from dashboard.pulse_data import recommended_actions  # noqa: F401  (imported for API presence)
+    n = parse_note(PAIN_NOTE, "2026-W50")
+    assert [q["problem"] for q in n.problems] == ["Price stops refreshing after update", "Support never answers tickets"]
+    assert n.problems[0] == {"problem": "Price stops refreshing after update", "theme": "Trading Features",
+                             "reviews": 14, "action": "Fix the price feed"}

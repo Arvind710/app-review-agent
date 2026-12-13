@@ -1,3 +1,4 @@
+import json
 from typing import Optional
 import logging
 from datetime import datetime, timezone
@@ -130,7 +131,7 @@ class Pipeline:
                 try:
                     valid_reviews, _ = get_windowed_reviews(self.storage, as_of, self.config)
                     taxonomy = TaxonomyManager(self.config)
-                    assigner = ClusterAssigner(self.config, taxonomy, self.groq_client)
+                    assigner = ClusterAssigner(self.config, taxonomy, self.groq_client, label_store=self.storage)
                     themes = assigner.assign_themes(valid_reviews, run_id)
                     self.storage.save_theme_set(themes)
                     self.run_manager.advance_stage(checkpoint, "cluster")
@@ -172,6 +173,14 @@ class Pipeline:
                         content=rendered
                     )
                     self.storage.save_artifact(artifact)
+                    # Pain points with the reviews behind them, so the dashboard can show
+                    # and link exactly the reviews each count is made of
+                    self.storage.save_artifact(ArtifactRecord(
+                        artifact_id=f"pains_{run_id}",
+                        run_id=run_id,
+                        artifact_type="pain_points",
+                        content=json.dumps([p.model_dump() for p in note.pain_points]),
+                    ))
                     
                     self.run_manager.advance_stage(checkpoint, "summarize", output_pointer=artifact.artifact_id)
                 except GroqBudgetExceeded:

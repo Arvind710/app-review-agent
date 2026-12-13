@@ -170,6 +170,7 @@ def _releases(db: ReadOnlyDB, iso_week: str, complete: set):
         "Version": r.version,
         "First seen": week_range_label(r.first_week),
         "Reviews": r.reviews,
+        "Reached": f"{r.peak_share:.0%} of reviews" if r.peak_share is not None else "–",
         "Complaints": f"{r.complaint_share:.0%} vs {r.others_complaint_share:.0%}" if r.others_complaint_share is not None else f"{r.complaint_share:.0%}",
         "Rating": (f"{r.avg_rating:.1f}★ vs {r.others_avg_rating:.1f}★"
                    if r.avg_rating is not None and r.others_avg_rating is not None else "–"),
@@ -180,7 +181,9 @@ def _releases(db: ReadOnlyDB, iso_week: str, complete: set):
     st.caption("Counted only in weeks where the Play Store was fully collected. "
                "“vs” is the other versions in the same weeks. Worse or Better means the gap in complaint share is "
                "bigger than chance would explain (about 2 standard errors). “Stand out about” is a theme whose share "
-               "of this version's complaints is at least 1.5× its share elsewhere.")
+               "of this version's complaints is at least 1.5× its share elsewhere. “Reached” is the largest share of a "
+               "week's reviews that came from this version, a sign of how far its rollout got (a new version with "
+               "a small share is usually still rolling out).")
 
     st.markdown("### Look at one version")
     c1, c2 = st.columns([2, 1])

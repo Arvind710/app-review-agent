@@ -7,8 +7,8 @@ import streamlit as st
 from dashboard import nav
 from dashboard.db import ReadOnlyDB
 from dashboard.pulse_data import (
-    coverage_by_week, previous_complete_week, pulse_note, theme_table, unthemed_count,
-    week_range_label, week_summary,
+    coverage_by_week, pain_points, previous_complete_week, pulse_note, theme_table, unthemed_count,
+    usual_complaint_share, week_range_label, week_summary,
 )
 from dashboard.ui import CRITICAL, GOOD, status_pill
 
@@ -83,10 +83,32 @@ def render(db: ReadOnlyDB, iso_week: str):
     c2.metric("Average rating", f"{now.avg_rating:.2f} ★" if now.avg_rating else "–",
               delta=_delta(now.avg_rating, prev.avg_rating if prev else None, lambda d: f"{d:+.2f}"),
               help=f"Mean star rating of this week's reviews. {vs}")
+    usual = usual_complaint_share(db, iso_week)
     c3.metric("Complaints", f"{now.complaint_share:.0%}" if now.complaint_share is not None else "–",
-              delta=_delta(now.complaint_share, prev.complaint_share if prev else None, lambda d: f"{d * 100:+.0f} pts"),
-              delta_color="inverse",
-              help=f"Share of this week's reviews rated 1–3 stars; the rest (4–5 stars) is praise. Lower is better. {vs}")
+              delta=(f"usually {usual:.0%}" if usual is not None else None),
+              delta_color="off",
+              help="Share of this week's reviews rated 1–3 stars; the rest (4–5 stars) is praise. "
+                   "\"Usually\" is the share over the previous 12 weeks with full Play Store collection. "
+                   "The pulse calls a week above or below usual only when the gap is bigger than chance "
+                   "would explain at this week's number of reviews (about 7 points at 175 reviews).")
+
+    pains = pain_points(db, iso_week)
+    if pains:
+        st.markdown("## Top 3 pain points")
+        st.markdown('<p class="muted">The specific problems most complaints described this week, '
+                    'and what to do about each.</p>', unsafe_allow_html=True)
+        for i, q in enumerate(pains, 1):
+            with st.container(key=f"callout-pain-{i}"):
+                n = len(q["review_ids"])
+                st.markdown(f"**{i}. {html.escape(q['problem'])}** <span class=\"pill\">{html.escape(q['theme'])}</span>"
+                            f' <span class="muted">· {n} reviews</span>', unsafe_allow_html=True)
+                if q.get("quote"):
+                    st.markdown(f'<div class="quote">“{html.escape(q["quote"])}”</div>', unsafe_allow_html=True)
+                if q.get("action"):
+                    st.markdown(f"**Next step:** {q['action']}")
+                if st.button(f"Read these {n} reviews →", key=f"pain-{i}", type="tertiary"):
+                    nav.go("reviews", reviews_ids=q["review_ids"], reviews_ids_label=q["problem"])
+            st.write("")
 
     st.markdown("## Top 3 themes")
     st.markdown('<p class="muted">What users talked about most this week, how they felt about it, '
@@ -102,7 +124,7 @@ def render(db: ReadOnlyDB, iso_week: str):
                 st.markdown(_mood_bar(p), unsafe_allow_html=True)
                 if p.quote:
                     st.markdown(f'<div class="quote">“{html.escape(p.quote)}”</div>', unsafe_allow_html=True)
-                if p.action:
+                if p.action and not pains:  # newer pulses attach actions to pain points instead
                     st.markdown(f"**Next step:** {p.action}")
                 kind = "Praise (4–5★)" if p.mostly_praise else "Complaints (1–3★)"
                 label = "Read what users like →" if p.mostly_praise else "Read the complaints →"
@@ -127,6 +149,7 @@ def render(db: ReadOnlyDB, iso_week: str):
                         nav.go("reviews", reviews_kind=kind)
 
     st.markdown("## All themes this week")
+    st.markdown('<p class="muted" style="margin-top:-6px">Click a column name to sort.</p>', unsafe_allow_html=True)
     rows = theme_table(db, iso_week)
     if rows:
         df = pd.DataFrame(rows)
@@ -152,14 +175,23 @@ def render(db: ReadOnlyDB, iso_week: str):
 
     with st.expander("How to read this page"):
         st.markdown(
-            "- **Top 3 themes** are this week's themes with the most reviews. Two kinds always make the list: "
-            "the theme with the most complaints (**Biggest pain**) and any **Spike**.\n"
             "- **Complaints** are reviews rated 1–3 stars; **praise** is 4–5 stars.\n"
-            "- **Usual** is the theme's average complaints per week over the previous 12 weeks, counting only "
-            "weeks where the Play Store was fully collected. **Spike** means at least 1.5× that, and at least 10.\n"
-            "- General reviews such as \"great app\" or \"worst app\" count toward the mood numbers but aren't "
-            "a theme, because they don't name a part of the product.\n"
-            "- Quotes are copied word for word from reviews, with names and account numbers removed.\n"
-            "- **Next steps** and the **What users are saying** lines are written by an LLM from this week's "
-            "reviews; treat them as a starting point."
+            "- **Top 3 pain points** are the specific problems most complaints described this week. An LLM groups "
+            "the complaints; the count is the number of reviews in each group, and *Read these reviews* shows "
+            "exactly those reviews. Each next step is written from that problem's reviews.\n"
+            "- **Top 3 themes** are what users talked about most, by number of reviews. The theme with the most "
+            "complaints (**Biggest pain**) and any **Spike** always make the list.\n"
+            "- **Usual**: for each theme we count its complaints in each of the previous 12 weeks and take the "
+            "average, e.g. *usual ~16 a week*. Weeks where the Play Store wasn't fully collected are skipped, since "
+            "their few reviews would drag the average down.\n"
+            "- **Spike**: this week has at least 1.5× the usual complaints *and* at least 10, so 2 → 4 isn't a "
+            "spike. Example: usual 16, this week 25 → spike.\n"
+            "- **Complaints at their usual level** (top of the page): this week's share of complaints is within "
+            "what chance explains of the usual share. With ~175 reviews a week, a move under about 7 points is "
+            "normal week-to-week noise.\n"
+            "- General reviews such as \"great app\" or \"worst app\" count toward these numbers but aren't a "
+            "theme or a pain point, because they don't name a part of the product.\n"
+            "- Quotes are copied word for word from reviews, with names and account numbers removed. The headline "
+            "story, next steps and *What users are saying* are written by an LLM from this week's reviews; treat "
+            "them as a starting point."
         )

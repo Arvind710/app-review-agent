@@ -33,12 +33,23 @@ def _mood_line(m: dict) -> str:
     total = m.get("total") or 0
     if not total:
         return ""
-    line = (f"**{total} reviews · {m['avg_rating']:.1f}★ average · "
-            f"{m['complaints'] / total:.0%} complaints, {m['praise'] / total:.0%} praise**")
-    prev = m.get("prev_complaint_share")
-    if prev is not None:
-        line += f" (complaints {prev:.0%} last week)"
-    return line
+    usual = m.get("usual_complaint_share")
+    usual_txt = f" (usually {usual:.0%})" if usual is not None and m.get("status") != "no_baseline" else ""
+    return (f"**{total} reviews · {m['avg_rating']:.1f}★ average · "
+            f"{m['complaints'] / total:.0%} complaints{usual_txt}, {m['praise'] / total:.0%} praise**")
+
+
+MOOD_SENTENCE = {
+    "usual": "Complaints are at their usual level.",
+    "above": "Complaints are above their usual level.",
+    "below": "Complaints are below their usual level.",
+}
+
+
+def mood_sentence(m: dict) -> str:
+    """Written by code from the numbers, so the reader can check it: 'usual' unless
+    the gap from the usual share is more than chance explains (select.WeekMood.status)."""
+    return MOOD_SENTENCE.get(m.get("status") or "", "")
 
 
 def _theme_line(theme: str, s: dict | None, is_pain: bool) -> str:
@@ -47,8 +58,11 @@ def _theme_line(theme: str, s: dict | None, is_pain: bool) -> str:
     if "praise" not in s:  # notes from before the mood split
         return f"- **{theme}**: {s['complaints']} complaints (1–3★) of {s['total']} reviews this week{_vs_usual(s)}"
     pain = " · biggest pain" if is_pain else ""
+    vs = _vs_usual(s)
+    # Normal weeks say nothing more (saves words); spikes, dips and "no baseline" are news
+    vs = "" if "about their usual" in vs else vs
     return (f"- **{theme}** · {s['total']} reviews: {s['complaints']} complaints, "
-            f"{s['praise']} praise{pain}{_vs_usual(s)}")
+            f"{s['praise']} praise{pain}{vs}")
 
 
 def render_markdown(note: WeeklyNote, dashboard_url: str | None = None) -> str:
@@ -66,7 +80,7 @@ def render_markdown(note: WeeklyNote, dashboard_url: str | None = None) -> str:
     mood = _mood_line(note.mood)
     if mood:
         lines.append(mood)
-    lines += [note.note_prose, ""]
+    lines += [" ".join(x for x in (mood_sentence(note.mood), note.note_prose) if x), ""]
 
     if note.top_themes:
         lines.append("## Top themes")
@@ -81,7 +95,16 @@ def render_markdown(note: WeeklyNote, dashboard_url: str | None = None) -> str:
             lines += [f"> \"{q}\"" for q in note.quotes]
             lines.append("")
 
-    if note.actions:
+    if note.pain_points:
+        lines.append("## Top pain points and what to do")
+        for i, action in enumerate(note.actions, 1):
+            if i <= len(note.pain_points):
+                p = note.pain_points[i - 1]
+                lines.append(f"{i}. **{p.problem}** · {p.theme} · {len(p.review_ids)} reviews → {action.action}")
+            else:
+                lines.append(f"{i}. **[{action.theme_label}]** {action.action}")
+        lines.append("")
+    elif note.actions:
         lines.append("## Three action ideas")
         for i, action in enumerate(note.actions, 1):
             lines.append(f"{i}. **[{action.theme_label}]** {action.action}")

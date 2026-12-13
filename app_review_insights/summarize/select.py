@@ -270,6 +270,8 @@ class WeekMood:
     complaints: int
     praise: int
     prev_complaint_share: Optional[float] = None  # last week, if it had enough reviews
+    usual_complaint_share: Optional[float] = None  # earlier complete weeks of the window
+    usual_weeks: int = 0
 
     @property
     def complaint_share(self) -> float:
@@ -286,7 +288,25 @@ class WeekMood:
             "complaints": self.complaints,
             "praise": self.praise,
             "prev_complaint_share": round(self.prev_complaint_share, 3) if self.prev_complaint_share is not None else None,
+            "usual_complaint_share": (round(self.usual_complaint_share, 3)
+                                      if self.usual_complaint_share is not None else None),
+            "usual_weeks": self.usual_weeks,
+            "status": self.status,
         }
+
+    @property
+    def status(self) -> str:
+        """'usual' | 'above' | 'below' | 'no_baseline'. Above or below only when the
+        gap from the usual share is more than chance would explain at this week's
+        review count (about 2 standard errors; ~7 points at 175 reviews)."""
+        u = self.usual_complaint_share
+        if u is None or self.usual_weeks < MIN_BASELINE_WEEKS or not self.total:
+            return "no_baseline"
+        se = (u * (1 - u) / self.total) ** 0.5
+        gap = self.complaint_share - u
+        if abs(gap) <= 2 * se:
+            return "usual"
+        return "above" if gap > 0 else "below"
 
 
 def _previous_week(iso_week: str) -> str:
@@ -317,7 +337,12 @@ def week_mood(
     if len(prev) >= MIN_PLAY_REVIEWS_PER_WEEK:
         n, _, c, _ = counts(prev)
         prev_share = c / n
-    return WeekMood(total, avg, comp, praise, prev_share)
+    # Usual: all complaints / all rated reviews over earlier weeks with complete Play Store collection
+    earlier = [w for w, rs in by_week.items() if w and w < iso_week
+               and sum(str(r.source).startswith("play_store") for r in rs) >= MIN_PLAY_REVIEWS_PER_WEEK]
+    rated = [r.rating for w in earlier for r in by_week[w] if r.rating is not None]
+    usual = sum(1 for x in rated if x <= complaint_max_rating) / len(rated) if rated else None
+    return WeekMood(total, avg, comp, praise, prev_share, usual, len(earlier))
 
 
 _QUESTION = re.compile(
@@ -473,3 +498,36 @@ def complaint_snippets(
             snippets.append(" ".join(words[:max_words]) + ("..." if len(words) > max_words else ""))
         out[theme.label] = snippets
     return out
+
+
+def complaint_pool(
+    themes: List[ThemeRecord],
+    storage: Storage,
+    iso_week: str,
+    exclude: Sequence[str] = (),
+    complaint_max_rating: int = 3,
+    limit: int = 150,
+) -> List[Tuple[object, str]]:
+    """This week's complaints that name a part of the product, with their theme:
+    the material pain points are found in. Residual and sentiment-only buckets are
+    left out ("worst app" is not a problem anyone can fix). Clearest first."""
+    skip = RESIDUAL_LABELS | set(exclude)
+    pool = []
+    for t in themes:
+        if t.label in skip:
+            continue
+        for r in storage.get_reviews_by_ids(t.member_review_ids):
+            if (week_of(r) == iso_week and _is_complaint(r.rating, complaint_max_rating)
+                    and r.text and r.text.strip() and "[REDACTED" not in r.text):
+                pool.append((r, t.label))
+    pool.sort(key=lambda rt: (_quote_score(rt[0].text), rt[0].review_id))
+    return pool[:limit]
+
+
+def pain_quote(reviews: list, max_length: int = 140) -> str:
+    """A verbatim excerpt of the clearest review describing a pain point."""
+    usable = [r for r in reviews if r.text and r.text.strip() and "[REDACTED" not in r.text]
+    if not usable:
+        return ""
+    best = min(usable, key=lambda r: (_quote_score(r.text), r.review_id))
+    return _readable_excerpt(best.text, max_length)

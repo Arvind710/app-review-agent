@@ -140,11 +140,12 @@ def render(db: ReadOnlyDB, iso_week: str):
             m = df["theme"].str.contains(q, case=False) | df["action"].str.contains(q, case=False)
             df = df[m]
         df["week"] = [week_range_label(w) for w in df["iso_week"]]
-        df["kind"] = ["Problem" if f else "Build on praise" for f in df["flagged"]]
+        df["kind"] = [p if isinstance(p, str) and p else ("Problem" if f else "Build on praise")
+                      for p, f in zip(df.get("problem", [None] * len(df)), df["flagged"])]
         st.dataframe(df[["week", "theme", "kind", "action"]], hide_index=True, width="stretch",
                      column_config={"week": st.column_config.TextColumn("Week", width="small"),
                                     "theme": st.column_config.TextColumn("Theme", width="small"),
-                                    "kind": st.column_config.TextColumn("Type", width="small"),
+                                    "kind": st.column_config.TextColumn("Pain point", width="medium"),
                                     "action": st.column_config.TextColumn("Suggestion", width="large")})
 
     if editable():

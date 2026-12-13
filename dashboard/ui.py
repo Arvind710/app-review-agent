@@ -148,6 +148,7 @@ def inject_css() -> None:
         }
         [class*="st-key-callout-spike"] { background: #FDEBEC; }
         [class*="st-key-callout-info"] { background: #E7F3F8; }
+        [class*="st-key-callout-pain"] { border-left: 3px solid #dc3c3d; border-radius: 4px 8px 8px 4px; }
         /* Metric cards */
         [data-testid="stMetric"] { background: #FFFFFF; border: 1px solid #EDEDEC; border-radius: 8px; padding: 12px 14px; }
         [data-testid="stMetricLabel"] p { color: #787774; font-weight: 500; }

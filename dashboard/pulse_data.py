@@ -238,6 +238,7 @@ class VersionReport:
     verdict: str                              # "Worse" | "Better" | "Same" | "Too few reviews"
     stands_out: Optional[str] = None          # theme over-represented in its complaints
     stands_out_ratio: Optional[float] = None
+    peak_share: Optional[float] = None        # largest share of a week's reviews it reached (uptake)
 
     @property
     def gap_pts(self) -> Optional[float]:
@@ -306,6 +307,7 @@ def version_reports(db: ReadOnlyDB, up_to_week: str, min_reviews: int = 30, limi
             verdict=_verdict(share, n, oshare, on, min_reviews),
         )
         rep.stands_out, rep.stands_out_ratio = _standout_theme(db, v, sorted(ws))
+        rep.peak_share = max((ws[w]["n"] / week_tot[w]["n"] for w in ws if week_tot[w]["n"]), default=None)
         out.append(rep)
     return out
 
@@ -382,8 +384,10 @@ class PulseNote:
     low_signal: bool = False
     users_praise: str = ""
     users_ask: str = ""
+    problems: List[dict] = field(default_factory=list)   # pain points: problem, theme, reviews, action
 
 
+_PAIN_LINE = re.compile(r"^\d+\.\s+\*\*(.+?)\*\*\s+·\s+(.+?)\s+·\s+(\d+) reviews?\s+→\s+(.*)$")
 _THEME_LINE = re.compile(r"^- \*\*(.+?)\*\*(?:\s*[:·]\s*(.*))?$")
 _ACTION_LINE = re.compile(r"^\d+\.\s+\*\*\[(.+?)\]\*\*\s*(.*)$")
 _COUNTS_OLD = re.compile(r"(\d+) complaints \(1–3★\) of (\d+) reviews")
@@ -445,8 +449,12 @@ def parse_note(markdown: str, iso_week: str) -> PulseNote:
             elif line.startswith(">") and note.pain_points:
                 note.pain_points[-1].quote = line.lstrip("> ").strip().strip('"')
                 inline_quotes = True
-        elif section in ("recommended actions", "three action ideas") and (m := _ACTION_LINE.match(line)):
+        elif section in ("recommended actions", "three action ideas", "top pain points and what to do") \
+                and (m := _ACTION_LINE.match(line)):
             actions.setdefault(m.group(1).lower(), m.group(2).strip())
+        elif section == "top pain points and what to do" and (m := _PAIN_LINE.match(line)):
+            note.problems.append({"problem": m.group(1), "theme": m.group(2), "reviews": int(m.group(3)),
+                                  "action": m.group(4).strip()})
         elif section in ("voice of the customer", "in their words") and line.startswith(">"):
             loose_quotes.append(line.lstrip("> ").strip().strip('"'))
         elif section == "what users are saying" and (m := _VOICE.match(line)):
@@ -479,11 +487,41 @@ def recommended_actions(db: ReadOnlyDB) -> List[dict]:
     )
     out = []
     for r in rows:
-        for p in parse_note(r["content"], r["iso_week"]).pain_points:
+        note = parse_note(r["content"], r["iso_week"])
+        # Newer notes tie each action to a pain point: always a problem
+        for q in note.problems:
+            out.append({"iso_week": r["iso_week"], "theme": q["theme"], "action": q["action"],
+                        "flagged": True, "problem": q["problem"]})
+        for p in note.pain_points:
             if p.action:
                 out.append({"iso_week": r["iso_week"], "theme": p.theme, "action": p.action,
-                            "flagged": is_flagged(p)})
+                            "flagged": is_flagged(p), "problem": None})
     return out
+
+
+def pain_points(db: ReadOnlyDB, iso_week: str) -> List[dict]:
+    """The week's pain points with the review IDs behind each count (pipeline
+    artifact 'pain_points'); [] for weeks from before pain points existed."""
+    import json
+    row = db.one(
+        """SELECT a.content FROM artifacts a JOIN v_canonical_run cr ON cr.run_id = a.run_id
+           WHERE cr.iso_week = ? AND a.artifact_type = 'pain_points'""",
+        [iso_week],
+    )
+    try:
+        return json.loads(row["content"]) if row else []
+    except (TypeError, ValueError):
+        return []
+
+
+def usual_complaint_share(db: ReadOnlyDB, iso_week: str, n: int = 12) -> Optional[float]:
+    """Complaints as a share of all reviews over the n complete weeks before iso_week
+    (the same 'usual' the pulse uses); None with fewer than 4 such weeks."""
+    weeks = [r for r in weekly_overview(db) if r["complete"] and r["iso_week"] < iso_week][-n:]
+    if len(weeks) < 4:
+        return None
+    total = sum(r["reviews"] for r in weeks)
+    return sum(r["complaints"] for r in weeks) / total if total else None
 
 
 def is_flagged(p: PainPoint) -> bool:

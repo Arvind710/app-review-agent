@@ -35,15 +35,18 @@ def render(db: ReadOnlyDB, iso_week: str):
         "2. **Clean**: drop reviews under 8 words, emoji-only and Hindi-script text; remove names, account "
         "numbers and phone numbers before anything is stored or sent to the LLM.\n"
         "3. **Group into themes**: keyword rules first; an LLM (Groq, `gpt-oss-120b`) labels what's left. "
-        "Themes are fitted over 12 weeks so their names stay stable.\n"
+        "Themes are fitted over 12 weeks so their names stay stable; each review is labelled by the LLM once and "
+        "the label reused.\n"
         "4. **Rank**: this week's themes by how much users talked about them, with their praise and complaints. "
         "The biggest complaint theme and any spike (complaints 1.5× their usual week) always make the top 3.\n"
-        "5. **Write**: an LLM drafts a one-line headline, 3 actions and what users praise or ask about, in at most "
-        "250 words; quotes are picked "
+        "5. **Find pain points**: an LLM groups this week's complaints into specific problems; code counts the "
+        "reviews behind each and keeps the top 3.\n"
+        "6. **Write**: an LLM drafts a one-line story, one action per pain point and what users praise or ask "
+        "about, in at most 250 words; quotes are picked "
         "by code and checked word for word against the reviews.\n"
-        "6. **Publish**: a Google Workspace MCP server, started inside the job and reachable only on localhost, "
+        "7. **Publish**: a Google Workspace MCP server, started inside the job and reachable only on localhost, "
         "adds the pulse to the Doc and creates a Gmail draft. It can't send email or touch other Docs.\n"
-        "7. **Refresh** this dashboard from a cleaned copy of the data."
+        "8. **Refresh** this dashboard from a cleaned copy of the data."
     )
 
     st.markdown("## Recent runs")

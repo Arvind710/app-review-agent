@@ -270,3 +270,67 @@ def test_note_fits_250_words():
     fit_to_length(note, 250)
     assert note_word_count(note) <= 250
     assert note.actions[0].action.strip() and note.quotes[0].strip()
+
+
+# --- pain points: specific problems, counted from real reviews -----------------
+from app_review_insights.summarize.generate import find_pain_points  # noqa: E402
+from app_review_insights.summarize.models import PainPointsResponse, PainPointGroup  # noqa: E402
+from app_review_insights.summarize.select import complaint_pool  # noqa: E402
+
+
+class _FakeGroq:
+    def __init__(self, response):
+        self.response, self.calls = response, 0
+
+    def generate_structured(self, system, user, model):
+        self.calls += 1
+        return self.response
+
+
+def _pain_db(tmp_path):
+    db = Storage(str(tmp_path / "p.db"))
+    rows = [_review(f"px{i}", f"Price does not refresh after the update, I have to reload the screen {i} times.", 1)
+            for i in range(5)]
+    rows += [_review(f"sx{i}", "Support never replies to my withdrawal ticket, it has been a week now.", 2)
+             for i in range(3)]
+    rows += [_review("gx", "Worst app ever, totally useless and a waste of time for everyone.", 1)]
+    for r in rows:
+        db.upsert_review(r)
+    themes = [ThemeRecord("a", "run", "Trading Features", 4, [f"px{i}" for i in range(4)]),
+              ThemeRecord("b", "run", "Customer Support", 4, ["px4"] + [f"sx{i}" for i in range(3)]),
+              ThemeRecord("c", "run", "Overall Satisfaction", 1, ["gx"])]
+    return db, themes
+
+
+def test_pain_points_are_counted_from_reviews(tmp_path):
+    db, themes = _pain_db(tmp_path)
+    pool = complaint_pool(themes, db, "2026-W49", exclude=["Overall Satisfaction"])
+    assert all(theme != "Overall Satisfaction" for _, theme in pool) and len(pool) == 8
+    ids = {r.review_id: i for i, (r, _) in enumerate(pool)}
+    price = [ids[f"px{i}"] for i in range(5)]
+    support = [ids[f"sx{i}"] for i in range(3)]
+    fake = _FakeGroq(PainPointsResponse(pain_points=[
+        PainPointGroup(problem="Support never answers tickets", review_indices=support + [price[0]]),
+        PainPointGroup(problem="Price stops refreshing after update.", review_indices=price + [price[1], 99]),
+        PainPointGroup(problem="Too small", review_indices=[support[0]]),
+    ]))
+    pains = find_pain_points(pool, fake)
+    # Largest first; a review counts once (price[0] went to the first group); bad indices dropped
+    assert [p.problem for p in pains] == ["Support never answers tickets", "Price stops refreshing after update"]
+    assert len(pains[0].review_ids) == 4 and len(pains[1].review_ids) == 4
+    assert pains[1].theme == "Trading Features"  # majority theme of its reviews (3 of 4)
+    assert pains[0].quote and validate_quote_substring(pains[0].quote, [r.text for r, _ in pool])
+
+
+def test_pain_points_fall_back_quietly(tmp_path):
+    db, themes = _pain_db(tmp_path)
+    pool = complaint_pool(themes, db, "2026-W49", exclude=["Overall Satisfaction"])
+    assert find_pain_points(pool, _FakeGroq(object())) == []
+    assert find_pain_points(pool[:2], _FakeGroq(None)) == []
+
+
+def test_mood_is_usual_unless_beyond_chance():
+    from app_review_insights.summarize.select import WeekMood
+    assert WeekMood(175, 3.3, 75, 100, None, 0.41, 12).status == "usual"     # 43% vs 41%
+    assert WeekMood(175, 3.0, 95, 80, None, 0.41, 12).status == "above"      # 54% vs 41%
+    assert WeekMood(175, 3.0, 95, 80, None, 0.41, 2).status == "no_baseline"
