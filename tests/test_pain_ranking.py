@@ -384,3 +384,52 @@ def test_fitter_shortens_llm_text_before_quotes():
 def test_non_latin_script_is_not_quotable():
     assert not _is_quotable("మొడ్డల app ఎందుకురా మాకు యాడ్స్ ఇస్తారు కట్ చేస్తే పోదు")
     assert _is_quotable("The app freezes on the order screen every morning at market open.")
+
+
+# --- the headline: what's different about this week ------------------------------
+
+def _pp(problem, theme="Customer Support", n=5):
+    from app_review_insights.summarize.models import PainPoint
+    return PainPoint(problem=problem, theme=theme, review_ids=[f"r{i}" for i in range(n)], quote="")
+
+
+def test_same_problem_matches_rewordings_only():
+    from app_review_insights.summarize.select import same_problem
+    assert same_problem("Customer support slow, no response", "Customer support gives no response or resolution")
+    assert not same_problem("Cannot add family account", "Brokerage charges too high")
+
+
+def test_whats_new_spike_first_then_new_problem_then_persistent():
+    from app_review_insights.summarize.select import whats_new
+    calm = {"Fees": {"complaints": 8, "baseline": 7.0, "spike": False}}
+    prev = {"2026-W48": [{"problem": "Brokerage charges too high", "theme": "Fees And Charges"}],
+            "2026-W47": [{"problem": "Customer support slow, no response", "theme": "Customer Support"}],
+            "2026-W46": [{"problem": "Support never replies", "theme": "Customer Support"}]}
+    spiking = {**calm, "Payments": {"complaints": 12, "baseline": 5.0, "spike": True}}
+    assert whats_new(spiking, [], prev).kind == "spike"
+    n = whats_new(calm, [_pp("Customer support gives no response"), _pp("Cannot add family account", "Accounts")],
+                  prev)
+    assert (n.kind, n.subject) == ("new_problem", "Cannot add family account")
+    # Reworded beyond word overlap, but its theme was a pain point in 2 recent weeks: not new
+    assert whats_new(calm, [_pp("Long call waits and chatbot replies lag")], prev).kind == "persistent"
+    p = whats_new(calm, [_pp("Customer support slow, no response")], prev)
+    assert (p.kind, p.subject) == ("persistent", "Customer Support")
+    assert "2 of the previous 3 weeks" in p.detail
+    assert whats_new(calm, [_pp("Anything")], {}).kind == "nothing"
+
+
+def test_previous_pain_points_newest_run_per_week(tmp_path):
+    import json
+    from app_review_insights.storage.models import ArtifactRecord
+    from app_review_insights.summarize.select import previous_pain_points
+    db = Storage(str(tmp_path / "p.db"))
+    for run, week, stage, problem in [("a", "2026-W47", "done", "old"), ("b", "2026-W47", "done", "newer"),
+                                      ("c", "2026-W48", "summarize", "unfinished"), ("d", "2026-W49", "done", "same")]:
+        db.get_or_create_run(run, week)
+        with db._get_connection() as conn:
+            conn.execute("UPDATE runs SET stage = ?, status = 'completed', timestamp = ? WHERE run_id = ?",
+                         (stage, f"2026-12-0{ord(run) - 96} 10:00:00", run))
+        db.save_artifact(ArtifactRecord(artifact_id=f"pains_{run}", run_id=run, artifact_type="pain_points",
+                                        content=json.dumps([{"problem": problem, "theme": "T"}])))
+    prev = previous_pain_points(db, "2026-W49")
+    assert list(prev) == ["2026-W47"] and prev["2026-W47"][0]["problem"] == "newer"

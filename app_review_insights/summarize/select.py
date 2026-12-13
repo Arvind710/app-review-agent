@@ -1,5 +1,5 @@
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Sequence, Tuple
 from app_review_insights.storage.db import Storage
@@ -544,3 +544,82 @@ def pain_quote(reviews: list, max_length: int = 140) -> str:
         return ""
     best = min(usable, key=lambda r: (_quote_score(r.text), r.review_id))
     return _readable_excerpt(best.text, max_length)
+
+
+# --- "what's different about this week" ---------------------------------------
+
+_STOP = {"the", "a", "an", "and", "or", "to", "of", "in", "on", "for", "is", "are", "not", "no", "with", "too",
+         "after", "during", "when", "while", "can't", "cannot", "users", "user", "app"}
+
+
+def _words(text: str) -> set:
+    return {w for w in re.findall(r"[a-z]+", text.lower()) if w not in _STOP and len(w) > 2}
+
+
+def same_problem(a: str, b: str, threshold: float = 0.34) -> bool:
+    """Two pain-point names describe the same problem (word overlap, Jaccard)."""
+    wa, wb = _words(a), _words(b)
+    return bool(wa and wb) and len(wa & wb) / len(wa | wb) >= threshold
+
+
+def previous_pain_points(storage: Storage, iso_week: str, weeks: int = 8) -> Dict[str, List[dict]]:
+    """Each earlier week's pain points (from its newest completed run), newest week first."""
+    import json
+    with storage._get_connection() as conn:
+        rows = conn.execute(
+            """SELECT r.iso_week, a.content FROM runs r JOIN artifacts a ON a.run_id = r.run_id
+               WHERE a.artifact_type = 'pain_points' AND r.status = 'completed' AND r.stage = 'done'
+                 AND r.iso_week < ? ORDER BY r.iso_week DESC, r.timestamp DESC""", (iso_week,)).fetchall()
+    out: Dict[str, List[dict]] = {}
+    for w, content in rows:
+        if w in out:
+            continue  # an older run of a week already seen
+        if len(out) >= weeks:
+            break
+        try:
+            out[w] = json.loads(content) or []
+        except (TypeError, ValueError):
+            out[w] = []
+    return out
+
+
+@dataclass
+class WhatsNew:
+    kind: str            # "spike" | "new_problem" | "persistent" | "nothing"
+    subject: str = ""    # the theme or the problem
+    detail: str = ""     # numbers the sentence may use
+    evidence: List[str] = field(default_factory=list)  # excerpts for the LLM
+
+
+def whats_new(stats: Dict[str, dict], pains: list, previous: Dict[str, List[dict]],
+              recent_weeks: int = 4) -> WhatsNew:
+    """The one thing that is different about this week, decided by code:
+    1. a theme whose complaints spiked beyond its usual week;
+    2. else a pain point that wasn't one in the previous `recent_weeks` weeks;
+    3. else the problem flagged in the most of the previous weeks (persistent)."""
+    spikes = [(t, s) for t, s in stats.items() if s.get("spike")]
+    if spikes:
+        t, s = max(spikes, key=lambda x: x[1]["complaints"] / max(x[1].get("baseline") or 1, 1))
+        base = s.get("baseline")
+        detail = (f"{s['complaints']} complaints this week against a usual ~{base:.0f}" if base
+                  else f"{s['complaints']} complaints this week")
+        return WhatsNew("spike", t, detail)
+    recent_weeks_list = list(previous)[:recent_weeks]
+    recent = [p for w in recent_weeks_list for p in previous[w]]
+    for p in pains:
+        # New only if no recent pain point reads like it AND its theme was rarely a
+        # pain point lately: problem names get reworded every week ("support slow"
+        # / "no response from support"), themes don't
+        theme_weeks = sum(any(q.get("theme") == p.theme for q in previous[w]) for w in recent_weeks_list)
+        if previous and theme_weeks <= 1 and not any(same_problem(p.problem, q.get("problem", "")) for q in recent):
+            return WhatsNew("new_problem", p.problem, f"{len(p.review_ids)} reviews, theme {p.theme}")
+    if previous:
+        counts: Dict[str, int] = {}
+        for w, ps in previous.items():
+            for theme in {q.get("theme") for q in ps if q.get("theme")}:
+                counts[theme] = counts.get(theme, 0) + 1
+        if counts:
+            theme = max(counts, key=counts.get)
+            return WhatsNew("persistent", theme,
+                            f"a top pain point in {counts[theme]} of the previous {len(previous)} weeks")
+    return WhatsNew("nothing")

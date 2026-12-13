@@ -39,10 +39,12 @@ def _mood_line(m: dict) -> str:
             f"{m['complaints'] / total:.0%} complaints{usual_txt}, {m['praise'] / total:.0%} praise**")
 
 
+# The verdict that opens the headline; the numbers are on the line above it.
+# Complaint share against its usual level, beyond chance only (select.WeekMood.status).
 MOOD_SENTENCE = {
-    "usual": "Complaints are at their usual level.",
-    "above": "Complaints are above their usual level.",
-    "below": "Complaints are below their usual level.",
+    "usual": "A normal week.",
+    "above": "A worse week than usual.",
+    "below": "A better week than usual.",
 }
 
 

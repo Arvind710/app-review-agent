@@ -13,6 +13,7 @@ from .models import LLMNoteResponse, WeeklyNote, GeneratedAction, PainPoint, Pai
 from .select import (
     rank_by_volume, select_quotes, complaint_snippets, scope_to_week,
     biggest_pain, week_mood, voice_snippets, complaint_pool, pain_quote,
+    previous_pain_points, whats_new,
 )
 from .note_prompt import (
     SYSTEM_PROMPT, USER_PROMPT_TEMPLATE, PAIN_SYSTEM_PROMPT, PAIN_USER_PROMPT_TEMPLATE,
@@ -109,6 +110,19 @@ def _mood_phrase(m: dict) -> str:
     return text
 
 
+def _whats_new_phrase(n) -> str:
+    """The fact the headline sentence is about, decided by code (select.whats_new)."""
+    if n.kind == "spike":
+        return f"complaints about {n.subject} spiked: {n.detail}. Say what those complaints are about."
+    if n.kind == "new_problem":
+        return (f"a new problem that was not a top pain point in the previous 4 weeks: \"{n.subject}\" "
+                f"({n.detail}). Say what users report about it.")
+    if n.kind == "persistent":
+        return (f"nothing new: no spike and no new problem. The most persistent problem is {n.subject}, "
+                f"{n.detail}.")
+    return "nothing new stands out; there are no earlier weeks to compare with. Say what users focus on."
+
+
 def _listing(items: List[str]) -> str:
     return "".join(f"  * {x}\n" for x in items) or "  (none)\n"
 
@@ -185,8 +199,11 @@ def generate_weekly_note(
         themes_context += ("\nTop pain points this week (specific problems, most reviews first). Write ONE action "
                            "per pain point, in this order, each naming the fix for that problem; tag each with the "
                            "pain point's theme:\n" + pains_context)
+    new = whats_new(stats, pains, previous_pain_points(storage, iso_week))
+    mood["whats_new"] = new.kind
     user_prompt = USER_PROMPT_TEMPLATE.format(
         mood_context=_mood_phrase(mood),
+        whats_new_context=_whats_new_phrase(new),
         themes_context=themes_context,
         praise_context=_listing(voice["praise"]),
         questions_context=_listing(voice["questions"]),

@@ -16,10 +16,12 @@ Reviews report what users perceive. State unverified claims (fraud, manipulation
 to investigate, never as facts; an action may be to verify or explain before fixing.
 
 Strict constraints:
-1. `note_prose` is ONE sentence of at most 22 words: the week's main story for a busy reader, i.e. the top pain
-   point listed (or a spike) and what it is about specifically. Call it "the top pain point", never "the biggest
-   pain" (that tag belongs to the theme with the most complaints, which can differ). The overall complaint level, review count and rating
-   are stated separately above it; do not repeat them or describe the overall mood.
+1. `note_prose` is ONE sentence of at most 22 words saying what is different about this week: the fact in
+   "What is different this week" in the input, and specifically what users report about it, from its excerpts.
+   The reader already sees the overall verdict, the numbers and the top pain points, so do not repeat them, do not
+   describe the overall mood, and never say "the top pain point" or "the biggest pain". If the fact is that
+   nothing is new, say that in a few words and name the persistent problem given, e.g. "Nothing new this week;
+   slow customer support is still the most persistent complaint, as in 7 of the last 8 weeks."
 2. Exactly 3 actions, each tagged with the exact theme label in `theme_label`.
 3. `users_praise` and `users_ask` are one sentence each, at most 16 words, drawn only from the excerpts given;
    leave one empty if there is no evidence for it. Summarise across the excerpts in your own words (name what
@@ -29,6 +31,8 @@ Do NOT include quotes. Quotes are selected automatically.
 """
 
 USER_PROMPT_TEMPLATE = """This week overall: {mood_context}
+
+What is different this week (write note_prose about this, and only this): {whats_new_context}
 
 Top themes this week, most talked about first:
 {themes_context}
