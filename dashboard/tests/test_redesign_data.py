@@ -160,3 +160,11 @@ def test_complaint_level_and_note_usual():
     n = parse_note(NEW_NOTE.replace("(complaints 40% last week)", "(usually 42%)").replace(
         "43% complaints", "43% complaints (usually 42%)"), "2026-W50")
     assert n.usual_complaint_share == 0.42
+
+
+def test_versions_in_use():
+    from dashboard.pulse_data import VersionReport, versions_in_use
+    mk = lambda v, last: VersionReport(v, "2026-W40", 3, 50, 0.4, 0.4, 3.5, 3.5, "Same", last_week=last)  # noqa: E731
+    reps = [mk("18.29.0", "2026-W50"), mk("18.28.1", "2026-W49"), mk("18.22.0", "2026-W44")]
+    assert [r.version for r in versions_in_use(reps, ["2026-W47", "2026-W48", "2026-W49", "2026-W50"])] == \
+        ["18.29.0", "18.28.1"]

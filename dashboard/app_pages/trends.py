@@ -8,7 +8,7 @@ import html
 from dashboard import nav
 from dashboard.db import ReadOnlyDB
 from dashboard.pulse_data import (
-    complaint_level, pulse_note, theme_complaints_by_week, theme_palette, top_themes_by_week, version_reports, version_weekly,
+    complaint_level, pulse_note, versions_in_use, theme_complaints_by_week, theme_palette, top_themes_by_week, version_reports, version_weekly,
     usual_complaint_share, week_options, week_range_label, week_short, weekly_overview,
 )
 from dashboard.ui import PLOTLY_CONFIG, SERIES, style_fig
@@ -162,14 +162,31 @@ def _releases(db: ReadOnlyDB, iso_week: str, complete: set):
         st.markdown("## App releases")
         st.caption("Not enough reviews per app version yet (a version needs at least 30).")
         return
-    worse = [r for r in reports if r.verdict == "Worse"]
-    if worse:
-        r = worse[0]
+    # Lead with the versions people use now (reviewed in the last 4 counted weeks);
+    # a finding about an old release is history, not this week's news
+    recent = sorted(w for w in complete if w <= iso_week)[-4:]
+    in_use = versions_in_use(reports, recent)
+    worse_now = [r for r in in_use if r.verdict == "Worse"]
+    worse_before = [r for r in reports if r.verdict == "Worse" and r not in in_use]
+    if worse_now:
+        r = worse_now[0]
         about = f", mostly about {r.stands_out}" if r.stands_out else ""
-        st.markdown(f"## Version {r.version} drew more complaints than other versions in the same weeks "
+        st.markdown(f"## Version {r.version} draws more complaints than other versions in the same weeks "
                     f"({r.complaint_share:.0%} against {r.others_complaint_share:.0%}){about}")
+    elif in_use:
+        newest = in_use[0]
+        better = [r.version for r in in_use if r.verdict == "Better"]
+        tail = f"; {', '.join(better)} drew fewer" if better else ""
+        st.markdown(f"## No version in use stands out: the newest, {newest.version}, draws complaints at about "
+                    f"the same rate as the others{tail}")
     else:
-        st.markdown("## No recent app version stands out: complaints are similar across versions")
+        st.markdown("## No version stands out: complaints are similar across versions")
+    if worse_before:
+        r = worse_before[0]
+        st.markdown(f'<p class="muted">Earlier: {r.version} (first seen {week_range_label(r.first_week)}) drew '
+                    f'more complaints than other versions in its weeks ({r.complaint_share:.0%} against '
+                    f'{r.others_complaint_share:.0%}); it is no longer in use.</p>', unsafe_allow_html=True)
+    worse = worse_now or worse_before
     st.markdown('<p class="muted">Did a release cause it? Each version is compared with the other versions '
                 'people were reviewing in the same weeks, so a busy market week isn\'t blamed on a release.</p>',
                 unsafe_allow_html=True)
@@ -178,6 +195,7 @@ def _releases(db: ReadOnlyDB, iso_week: str, complete: set):
         "First seen": week_range_label(r.first_week),
         "Reviews": r.reviews,
         "Reached": f"{r.peak_share:.0%} of reviews" if r.peak_share is not None else "–",
+        "Now": f"{r.latest_share:.0%}" if r.latest_share else "–",
         "Complaints": f"{r.complaint_share:.0%} vs {r.others_complaint_share:.0%}" if r.others_complaint_share is not None else f"{r.complaint_share:.0%}",
         "Rating": (f"{r.avg_rating:.1f}★ vs {r.others_avg_rating:.1f}★"
                    if r.avg_rating is not None and r.others_avg_rating is not None else "–"),
@@ -190,12 +208,12 @@ def _releases(db: ReadOnlyDB, iso_week: str, complete: set):
                "bigger than chance would explain (about 2 standard errors). “Stand out about” is a theme whose share "
                "of this version's complaints is at least 1.5× its share elsewhere. “Reached” is the largest share of a "
                "week's reviews that came from this version, a sign of how far its rollout got (a new version with "
-               "a small share is usually still rolling out).")
+               "a small share is usually still rolling out). “Now” is its share of reviews in the latest week.")
 
     st.markdown("### Look at one version")
     c1, c2 = st.columns([2, 1])
     ver = c1.selectbox("Version", [r.version for r in reports], key="tr_version",
-                       index=[r.version for r in reports].index(worse[0].version) if worse else 0)
+                       index=[r.version for r in reports].index(worse[0].version) if worse_now else 0)
     weekly = version_weekly(db, ver, iso_week)
     if weekly:
         fig = go.Figure()

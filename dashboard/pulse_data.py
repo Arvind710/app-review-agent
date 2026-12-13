@@ -239,6 +239,8 @@ class VersionReport:
     stands_out: Optional[str] = None          # theme over-represented in its complaints
     stands_out_ratio: Optional[float] = None
     peak_share: Optional[float] = None        # largest share of a week's reviews it reached (uptake)
+    last_week: str = ""                       # latest week it was reviewed in
+    latest_share: Optional[float] = None      # its share of reviews in the latest counted week
 
     @property
     def gap_pts(self) -> Optional[float]:
@@ -308,8 +310,18 @@ def version_reports(db: ReadOnlyDB, up_to_week: str, min_reviews: int = 30, limi
         )
         rep.stands_out, rep.stands_out_ratio = _standout_theme(db, v, sorted(ws))
         rep.peak_share = max((ws[w]["n"] / week_tot[w]["n"] for w in ws if week_tot[w]["n"]), default=None)
+        rep.last_week = max(ws)
+        latest = max(week_tot) if week_tot else None
+        rep.latest_share = (ws[latest]["n"] / week_tot[latest]["n"]
+                            if latest in ws and week_tot[latest]["n"] else 0.0)
         out.append(rep)
     return out
+
+
+def versions_in_use(reports: List[VersionReport], recent_weeks: List[str]) -> List[VersionReport]:
+    """Versions still being reviewed in the given recent weeks (newest first)."""
+    recent = set(recent_weeks)
+    return [r for r in reports if r.last_week in recent]
 
 
 def _standout_theme(db: ReadOnlyDB, version: str, weeks: List[str], min_complaints: int = 5):
