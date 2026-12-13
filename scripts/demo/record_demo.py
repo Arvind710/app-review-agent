@@ -1,5 +1,5 @@
 """Record the under-a-minute product demo: the dashboard, driven by a browser,
-with numbered pop-ups explaining each feature from a PM's point of view.
+with numbered pop-ups explaining each feature.
 
     # 1. Serve the dashboard on the public snapshot
     DASHBOARD_DB=data/dashboard_snapshot.db uv run streamlit run dashboard/app.py --server.port 8501
@@ -131,8 +131,8 @@ def story(d: Demo, base: str, week: str):
     # Title card: the video starts once it is fully shown, so its first frame
     # (what a visitor sees before pressing play) is the card, not a loading page
     card(p, ["Every Monday, an AI agent reads a week of Groww's App Store and Play Store reviews "
-             "and tells the product team what changed, what hurts, and what to do next."],
-         "A one-minute tour · built by a PM, for PMs")
+             "and turns them into a one-page pulse: what changed, what hurts, and what to do next."],
+         "A one-minute tour")
     d.wait(1.2)
     d.mark("start")
     d.wait(3.4)

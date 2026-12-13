@@ -1,6 +1,6 @@
 # Architecture
 
-> How the agent turns a week of store reviews into a pulse, and how the dashboard reads it. The reasons behind each choice are in [product-decisions.md](product-decisions.md).
+> How the agent turns a week of store reviews into a pulse, and how the dashboard reads it.
 
 ## The weekly run
 
@@ -13,7 +13,7 @@ flowchart LR
     C --> D[3 Theme<br/>keyword match, then Claude<br/>for what doesn't match]
     D --> E[4 Summarise<br/>numbers in code<br/>pain points + note by Claude]
     E --> F[5 Google Doc<br/>via MCP]
-    F --> G[6 Gmail draft<br/>via MCP]
+    F --> G[6 Email<br/>via MCP]
     E --> H[(SQLite)]
     H --> I[Public snapshot<br/>→ Streamlit dashboard]
 ```
@@ -25,7 +25,7 @@ flowchart LR
 | 3 Theme | Each review is matched to one of 9 themes by TF-IDF similarity to keyword-enriched theme descriptions. Reviews that match nothing go to Claude, one label each (cached, so a review is never paid for twice). What's still unlabelled is clustered to catch a new theme. | `cluster/` |
 | 4 Summarise | **Code** counts this week's reviews per theme, compares each theme with its own 12-week average (a spike is ≥1.5× and ≥10 complaints), decides whether the week is better or worse than usual (beyond ~2 standard errors), and picks what's new against the previous 4 weeks. **Claude** groups this week's complaints into specific pain points, writes one action per pain point and the one-line headline. Code then checks every quote is verbatim and the note stays near one page. | `summarize/` |
 | 5 Publish Doc | Replaces this week's entry in the pulse Google Doc, or adds it at the top. | `publish/docs_mcp.py` |
-| 6 Email draft | Creates or updates a Gmail draft linking to the Doc and the dashboard. It is never sent automatically. | `publish/gmail_mcp.py` |
+| 6 Email | Emails the pulse to the team, linking to the Doc and the dashboard. In this public deployment the email is created as a Gmail draft and sent by hand, so a leaked key can never send mail as the account. | `publish/gmail_mcp.py` |
 
 Each stage saves a checkpoint. A failed run resumes from the failed stage; publishing is idempotent, so a re-run updates the week's Doc entry and draft rather than adding another.
 
@@ -72,4 +72,4 @@ A second workflow visits the app every 8 hours so Streamlit doesn't put it to sl
 | `data/dashboard_snapshot.db` | The scrubbed public snapshot the dashboard reads |
 | `tests/`, `dashboard/tests/` | 237 tests (pytest) |
 | `.github/workflows/` | `weekly-run.yml` (the Monday run), `ci.yml` (lint and tests on every push), `keep-awake.yml` |
-| `docs/` | This page, product decisions, evaluation, runbook, demo; `archive/` holds the original build plans |
+| `docs/` | This page, evaluation, runbook, demo; `archive/` holds the original build plans |

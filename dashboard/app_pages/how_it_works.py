@@ -1,14 +1,10 @@
 """How it works: what this is, how a weekly run happens, and the recent runs."""
-from pathlib import Path
-
 import pandas as pd
 import streamlit as st
 
 from dashboard.config import PUBLIC_LINKS
 from dashboard.db import ReadOnlyDB
 from dashboard.pulse_data import week_range_label
-
-DEMO_VIDEO = Path(__file__).resolve().parents[2] / "docs" / "demo" / "demo.mp4"
 
 FILTER_REASONS = {
     "too_short": "Fewer than 5 words",
@@ -23,12 +19,9 @@ def render(db: ReadOnlyDB, iso_week: str):
         "**What users say about Groww, every week, in one page.** Every Monday an AI agent reads the past "
         "week's App Store and Play Store reviews, groups them into themes, finds the top pain points and "
         "writes a one-page pulse: what people talk about most, what they said, and three things to do next. "
-        "The pulse goes to a Google Doc and a Gmail draft through an MCP server; this dashboard is for the "
+        "The pulse is published to a Google Doc and emailed through an MCP server; this dashboard is for the "
         "deeper questions."
     )
-    if DEMO_VIDEO.exists():
-        st.video(str(DEMO_VIDEO))
-        st.caption("A one-minute tour, from a product manager's point of view.")
     c1, c2, c3 = st.columns(3)
     c1.link_button("Read the weekly pulse Doc", PUBLIC_LINKS["pulse_doc"], icon=":material/description:", width="stretch")
     c2.link_button("Agent on GitHub", PUBLIC_LINKS["github"], icon=":material/code:", width="stretch")
@@ -50,7 +43,7 @@ def render(db: ReadOnlyDB, iso_week: str):
         "about, in at most 250 words; quotes are picked "
         "by code and checked word for word against the reviews.\n"
         "7. **Publish**: a Google Workspace MCP server, started inside the job and reachable only on localhost, "
-        "adds the pulse to the Doc and creates a Gmail draft. It can't send email or touch other Docs.\n"
+        "adds the pulse to the Doc and emails it. It can only write to the pulse Doc and email the team.\n"
         "8. **Refresh** this dashboard from a cleaned copy of the data."
     )
 

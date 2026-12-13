@@ -1,12 +1,10 @@
 # App Review Pulse
 
-**An AI agent that reads every new Groww review on the App Store and Play Store each week and tells the product team what changed, what hurts most, and what to do next.** It writes a one-page pulse to a Google Doc and a Gmail draft every Monday, and backs it with a dashboard where every number opens the reviews behind it.
+**Every Monday morning, an AI agent reads the past week's App Store and Play Store reviews of Groww and turns them into a one-page pulse:** whether the week was better or worse than usual, the specific problems users ran into, what to do about each, and what they praised. The pulse is published to a Google Doc and emailed to the team. A live dashboard shows how things change over time, and traces every number back to the reviews behind it.
 
-**Live dashboard:** [groww-app-review-analyst-agent.streamlit.app](https://groww-app-review-analyst-agent.streamlit.app) · **Weekly pulse:** [Google Doc](https://docs.google.com/document/d/19_GAxeHcMSgWSvopYUb6wqC1Ni5jALdL_s3N5rPJSQo/edit) · **Why it was built this way:** [product decisions](docs/product-decisions.md)
+**Live dashboard:** [groww-app-review-analyst-agent.streamlit.app](https://groww-app-review-analyst-agent.streamlit.app) · **Weekly pulse:** [Google Doc](https://docs.google.com/document/d/19_GAxeHcMSgWSvopYUb6wqC1Ni5jALdL_s3N5rPJSQo/edit) · **Label quality:** [evaluation](docs/eval.md)
 
-[![Watch the one-minute demo](docs/demo/poster.jpg)](https://groww-app-review-analyst-agent.streamlit.app/how-it-works)
-
-<sub>The one-minute demo plays on the dashboard's How it works page. File: [docs/demo/demo.mp4](docs/demo/demo.mp4).</sub>
+[![Watch the demo](docs/demo/poster.jpg)](https://arvind710.github.io/app-review-agent/demo/demo.mp4)
 
 ## The problem
 
@@ -34,7 +32,7 @@ Every pulse has: a verdict on the week, the top 3 pain points with actions, the 
 
 ## The dashboard
 
-| Page | What a PM uses it for |
+| Page | What it's for |
 |---|---|
 | **This week** | The pulse, with each pain point's reviews one click away |
 | **Trends** | Which themes are rising; patterns tested for chance; whether a release changed anything |
@@ -69,22 +67,19 @@ flowchart LR
     B --> C[Sort into<br/>9 themes]
     C --> D[Count, compare with<br/>the usual week]
     D --> E[Claude: pain points,<br/>actions, headline]
-    E --> F[Google Doc +<br/>Gmail draft via MCP]
+    E --> F[Google Doc +<br/>email via MCP]
     E --> G[Dashboard]
 ```
 
-A GitHub Action runs every Monday at 06:00 UTC. Reviews are cleaned and stripped of names and account numbers before anything is stored or sent to an LLM. Themes come from keyword matching, with Claude Sonnet 5.5 labelling what the keywords miss. Code counts each theme and compares it with its own 12-week average; Claude groups the complaints into specific problems and writes the actions. The pulse is published through a separate [MCP server](https://github.com/Arvind710/google-workspace-mcp-server) that can only write to the one pulse Doc and create drafts: it cannot send email. It costs about $0.05 to $0.10 a week.
+A GitHub Action runs every Monday at 06:00 UTC. Reviews are cleaned and stripped of names and account numbers before anything is stored or sent to an LLM. Themes come from keyword matching, with Claude Sonnet 5.5 labelling what the keywords miss. Code counts each theme and compares it with its own 12-week average; Claude groups the complaints into specific problems and writes the actions. The pulse is published and emailed through a separate [MCP server](https://github.com/Arvind710/google-workspace-mcp-server) that can only write to the one pulse Doc and email the team. It costs about $0.05 to $0.10 a week.
 
 Details: [architecture](docs/architecture.md) · [runbook](docs/runbook.md).
 
 ## Key decisions
 
-All decisions, with the reasoning and what was rejected, are in [product-decisions.md](docs/product-decisions.md).
-
 - **Pain points, not just themes.** "Customer Support" is too broad to act on; "support is chatbot-only and doesn't resolve withdrawals, 8 reviews" isn't.
 - **Judged against the usual week, not last week.** Week-to-week swings of 3 to 5 points are noise at this volume, so the verdict only says "worse" beyond about two standard errors.
 - **9 themes, not the brief's 5.** A cap of 5 pushed support, fees and performance complaints into catch-all buckets, hiding what the pulse exists to show.
-- **Drafts only.** The agent never sends email; a person reviews and sends.
 - **Recoverable runs.** Each stage is checkpointed, so a failed Monday resumes instead of duplicating.
 
 ## Run it yourself
@@ -110,7 +105,7 @@ Publishing needs the [MCP server](https://github.com/Arvind710/google-workspace-
 |---|---|
 | `app_review_insights/` | The pipeline: ingest, clean, theme, summarise, publish |
 | `dashboard/` | The Streamlit dashboard |
-| `docs/` | [Architecture](docs/architecture.md), [product decisions](docs/product-decisions.md), [evaluation](docs/eval.md), [runbook](docs/runbook.md), [demo](docs/demo.md); `archive/` holds the original build plans |
+| `docs/` | [Architecture](docs/architecture.md), [evaluation](docs/eval.md), [runbook](docs/runbook.md), [demo](docs/demo.md); `archive/` holds the original build plans |
 | `eval/` | The hand-labelled evaluation sample and results |
 | `scripts/` | Backfill, public snapshot, evaluation, demo recording |
 | `data/` | The scrubbed public snapshot the dashboard reads |

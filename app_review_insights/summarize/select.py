@@ -73,12 +73,12 @@ def get_representative_snippets(top_themes: List[ThemeRecord], storage: Storage,
 # definition), each with its praise and complaints, and the biggest complaint theme
 # and any spike are always included (rank_by_volume). rank_by_pain is the earlier
 # complaints-first rule, kept for comparison. Generic sentiment buckets ("Overall
-# Satisfaction") are never a top theme. Recorded in docs/product-decisions.md.
+# Satisfaction") are never a top theme.
 
 RESIDUAL_LABELS = {"Unthemed", "Emergent Topic", "General Feedback"}
 
 
-# Hybrid window (docs/product-decisions.md): themes are clustered over the rolling
+# Hybrid window: themes are clustered over the rolling
 # 8-12 week window so their names stay stable, but the pulse counts and ranks only
 # the target week's reviews, and judges each theme against its own weekly average
 # over the earlier weeks in the window.

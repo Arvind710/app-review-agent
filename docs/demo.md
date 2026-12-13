@@ -1,19 +1,8 @@
 # Demo
 
-[![Watch the demo](demo/poster.jpg)](https://groww-app-review-analyst-agent.streamlit.app/how-it-works)
+[![Watch the demo](demo/poster.jpg)](https://arvind710.github.io/app-review-agent/demo/demo.mp4)
 
-A tour of under a minute, told from the product manager's side: what the pulse tells you on a Monday, and why you can trust it. It plays on the dashboard's **How it works** page, and the file is [`demo/demo.mp4`](demo/demo.mp4).
-
-| # | Pop-up | The PM question it answers |
-|---|---|---|
-| 1 | One page, ready before stand-up | What do I get, and when? |
-| 2 | Is this week worse than usual? | Should I worry this week? |
-| 3 | Specific problems, not vague themes | What do we fix? |
-| 4 | Every number opens its reviews | Can I trust that claim? |
-| 5 | Which themes are rising? | What's moving over time? |
-| 6 | Complaints peak in market hours | Is there a pattern worth acting on? |
-| 7 | Are the problems we flagged going away? | Did our fixes work? |
-| 8 | Lands where the team already works | How does it reach the team? |
+A short guided tour of the dashboard and the weekly pulse. The file is [`demo/demo.mp4`](demo/demo.mp4).
 
 ## Re-recording
 
