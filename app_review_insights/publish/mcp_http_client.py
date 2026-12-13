@@ -52,7 +52,7 @@ class McpHttpDocsClient:
 
     def append_doc(self, document_id: str, content: str) -> str:
         logger.info(f"Calling MCP to insert to top of doc: {document_id}")
-        result_text = self.client._call_tool("google_docs_insert_top", {"document_id": document_id, "content": content})
+        result_text = self.client._call_tool("google_docs_insert_top", {"document_id": document_id, "content": content, "format": "markdown"})
         return result_text.strip()
 
 

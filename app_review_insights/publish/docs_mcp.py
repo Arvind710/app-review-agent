@@ -1,6 +1,5 @@
 import logging
 from typing import Protocol, Optional
-from datetime import datetime
 
 from app_review_insights.summarize.models import WeeklyNote
 from app_review_insights.publish.idempotency import IdempotencyManager
@@ -22,10 +21,9 @@ class DocsPublisher:
             logger.warning("No google_doc_id configured. Skipping Docs publication.")
             return None
             
-        # Add a clear separator for each week's pulse report when prepending
-        header = f"{'='*40}\n\n"
-        footer = f"\n\n---\n*Generated at {datetime.utcnow().isoformat()} / Run ID: {note.run_id}*\n\n"
-        content = header + rendered_markdown + footer
+        # Each week is prepended, so a divider after it separates it from the
+        # previous week. The rendered note already carries its own footer.
+        content = rendered_markdown.rstrip() + "\n\n---\n"
         
         # Check idempotency to prevent prepending the same week multiple times
         published_id = self.idempotency_manager.get_published_id("google_doc_id", note.iso_week)

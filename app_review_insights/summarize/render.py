@@ -1,11 +1,29 @@
+from datetime import datetime
+
 from .models import WeeklyNote
 
-def render_markdown(note: WeeklyNote) -> str:
+def _when(generated_at) -> str:
+    """'13 Dec 2026, 10:40 UTC' from a datetime or ISO string; unchanged if unparseable."""
+    try:
+        dt = generated_at if isinstance(generated_at, datetime) else datetime.fromisoformat(str(generated_at))
+    except ValueError:
+        return str(generated_at)
+    return f"{dt.day} {dt:%b %Y, %H:%M} UTC"
+
+
+def dashboard_week_url(dashboard_url: str | None, iso_week: str) -> str | None:
+    return f"{dashboard_url.rstrip('/')}/?week={iso_week}" if dashboard_url else None
+
+
+def render_markdown(note: WeeklyNote, dashboard_url: str | None = None) -> str:
     """Render a WeeklyNote into a Markdown string."""
     lines = []
     
     # Title
     lines.append(f"# {note.title}")
+    week_url = dashboard_week_url(dashboard_url, note.iso_week)
+    if week_url:
+        lines.append(f"Explore trends and the reviews behind this week → [Open the dashboard]({week_url})")
     lines.append("")
     
     # Metadata / Caveats
@@ -44,7 +62,6 @@ def render_markdown(note: WeeklyNote) -> str:
         lines.append("")
         
     # Footer
-    lines.append("---")
-    lines.append(f"*Generated at: {note.generated_at} | Run ID: {note.run_id}*")
+    lines.append(f"*Generated {_when(note.generated_at)} by the App Review Analyst Agent · run {note.run_id}*")
     
     return "\n".join(lines)

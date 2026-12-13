@@ -72,3 +72,31 @@ def test_quotes_stay_verbatim(themes, storage):
     sources = [r.text for r in storage.get_reviews_by_ids([rid for t in ranked for rid in t.member_review_ids])]
     for q in select_quotes(ranked, storage, max_length=60):
         assert validate_quote_substring(q, sources)
+
+
+# --- quote quality -----------------------------------------------------------
+from app_review_insights.summarize.select import _is_quotable, _quote_score  # noqa: E402
+
+
+def test_shouting_is_not_quotable():
+    assert not _is_quotable("TOTALLY FRAUD APP THEY TOOK ALL MY MONEY DO NOT USE IT EVER")
+
+
+def test_repeated_words_are_not_quotable():
+    assert not _is_quotable("Totally fraud fraud fraud and only fraud, avoid this application")
+
+
+def test_hinglish_is_not_quotable():
+    assert not _is_quotable("Pichle 2 saal me yeh application mere lagbhag 20 lakh rupaye kha gayi hai")
+
+
+def test_plain_english_complaint_is_quotable():
+    assert _is_quotable("Earlier the app showed all listed companies and their share performance, but it's gone now.")
+    # A stray Hindi-looking word does not disqualify an English review
+    assert _is_quotable("The charts take forever to load and the app me crashes when I open options.")
+
+
+def test_quotable_review_beats_shorter_unquotable_one():
+    good = "Orders sit pending for minutes during market open and then fail without any reason given to me."
+    bad = "FRAUD FRAUD FRAUD APP"
+    assert _quote_score(good) < _quote_score(bad)

@@ -220,7 +220,7 @@ def test_partial_source_annotation(
     mock_note.note_prose = "Test note"
     mock_note.title = "Test title"
     mock_gen.return_value = mock_note
-    mock_render.side_effect = lambda n: n.note_prose
+    mock_render.side_effect = lambda n, **_: n.note_prose
     
     pipeline.run(run_id, iso_week)
     

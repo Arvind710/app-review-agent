@@ -135,3 +135,9 @@ def test_recipient_default(fake_client, idempotency_manager):
     )
     
     assert fake_client.drafts[draft_id]["to"] == "test@example.com"
+
+
+def test_render_and_email_link_the_dashboard_week():
+    from app_review_insights.summarize.render import dashboard_week_url
+    assert dashboard_week_url("https://x.streamlit.app/", "2026-W50") == "https://x.streamlit.app/?week=2026-W50"
+    assert dashboard_week_url(None, "2026-W50") is None

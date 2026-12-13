@@ -59,7 +59,10 @@ def test_doc_append_once_per_week(fake_client, idempotency_manager, sample_note)
     assert doc_id == DOC_ID
     assert len(fake_client.appends) == 1
     assert fake_client.appends[0][0] == DOC_ID
-    assert "Generated at" in fake_client.appends[0][1]
+    content = fake_client.appends[0][1]
+    assert content.startswith("# Weekly Note")
+    assert content.rstrip().endswith("---")  # divider from the previous week
+    assert "=====" not in content and "Generated at" not in content  # footer comes from the renderer only
 
     # 2nd publish for the same week is idempotent — no new append
     doc_id_2 = publisher.publish(sample_note, rendered_markdown + "\nUpdated")

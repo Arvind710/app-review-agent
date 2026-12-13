@@ -13,7 +13,7 @@ from app_review_insights.window.select import get_windowed_reviews
 from app_review_insights.cluster.assign import ClusterAssigner
 from app_review_insights.cluster.taxonomy import TaxonomyManager
 from app_review_insights.summarize.generate import generate_weekly_note
-from app_review_insights.summarize.render import render_markdown
+from app_review_insights.summarize.render import render_markdown, dashboard_week_url
 from app_review_insights.summarize.models import WeeklyNote
 from app_review_insights.llm.groq_client import GroqClient
 from app_review_insights.publish.docs_mcp import DocsPublisher, DocsClient
@@ -149,7 +149,7 @@ class Pipeline:
                     if play_failed:
                         note.note_prose += "\n\n*Note: Play Store data was unavailable for this run.*"
                         
-                    rendered = render_markdown(note)
+                    rendered = render_markdown(note, dashboard_url=self.config.dashboard_url)
                     
                     artifact = ArtifactRecord(
                         artifact_id=f"note_{run_id}",
@@ -221,7 +221,8 @@ class Pipeline:
                         run_id=run_id,
                         subject=subject,
                         intro=intro,
-                        doc_url=doc_url
+                        doc_url=doc_url,
+                        dashboard_url=dashboard_week_url(self.config.dashboard_url, iso_week),
                     )
 
                     self.run_manager.advance_stage(checkpoint, "publish_email", output_pointer=draft_id)

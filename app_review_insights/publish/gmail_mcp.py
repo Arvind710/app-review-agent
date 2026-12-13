@@ -33,7 +33,8 @@ class GmailDraftCreator:
         run_id: str,
         subject: str,
         intro: str,
-        doc_url: Optional[str] = None
+        doc_url: Optional[str] = None,
+        dashboard_url: Optional[str] = None,
     ) -> Optional[str]:
         """Create the pulse draft, or update the existing one for this week.
         Returns the draft id, or None if skipped."""
@@ -41,7 +42,9 @@ class GmailDraftCreator:
             logger.warning("Skipping email draft: No Doc URL provided (publish failed or deferred).")
             return None
 
-        body = f"{intro}\n\nDoc Link: {doc_url}"
+        body = f"{intro}\n\nRead this week's pulse: {doc_url}"
+        if dashboard_url:
+            body += f"\nExplore trends and the reviews behind it: {dashboard_url}"
 
         draft_id = self.idempotency_manager.get_published_id("gmail_draft_id", iso_week)
         try:

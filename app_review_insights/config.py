@@ -85,6 +85,10 @@ class Settings(BaseSettings):
     docs_mcp_endpoint: Optional[str] = None
     gmail_mcp_endpoint: Optional[str] = None
     google_doc_id: Optional[str] = None
+    dashboard_url: Optional[str] = Field(
+        "https://groww-app-review-analyst-agent.streamlit.app",
+        description="Public dashboard; linked from each week's Doc entry and email (opens that week)",
+    )
     
     # Delivery
     recipient_email: str = Field(..., description="Recipient email")

@@ -135,11 +135,44 @@ def _readable_excerpt(text: str, max_length: int) -> str:
     return text[: idx if idx > 0 else max_length] + "..."
 
 
-def _quote_score(text: str) -> Tuple[int, int]:
-    """Lower is better: prefer 12-45 words, then closest to ~25 words."""
+_ENGLISH_COMMON = frozenset(
+    "the a an and or but to of in on for with is are was were be been it this that my i you "
+    "we they not no very app money after when have has had can cannot can't don't do does "
+    "your their there what which from at by so if all any just also too even".split()
+)
+# Romanised Hindi function words. Two or more of them mark a review as Hinglish,
+# which reads poorly as a quote for an English-language report.
+_HINGLISH = frozenset(
+    "hai hain ho tha thi the yeh ye woh wo mera mere meri mujhe hum aap kya kyu kyun nahi "
+    "nhi bhi aur ka ki ke ko se mein me par pe kar karo karna raha rahe gaya gayi hota "
+    "bahut bohot sab koi kuch abhi saal paisa paise rupaye".split()
+)
+_WORD = re.compile(r"[A-Za-z']+")
+
+
+def _is_quotable(text: str) -> bool:
+    """False for text that would read badly in front of a stakeholder:
+    shouting (>40% capitals), a word repeated 3+ times in a row, or Hinglish."""
+    words = _WORD.findall(text)
+    if not words:
+        return False
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) >= 20 and sum(c.isupper() for c in letters) / len(letters) > 0.4:
+        return False
+    lower = [w.lower() for w in words]
+    if any(lower[i] == lower[i + 1] == lower[i + 2] for i in range(len(lower) - 2)):
+        return False
+    hinglish = sum(w in _HINGLISH for w in lower)
+    english = sum(w in _ENGLISH_COMMON for w in lower)
+    # "me", "the", "par" are words in both; Hinglish must clearly outweigh English
+    return not (hinglish >= 2 and hinglish >= english)
+
+
+def _quote_score(text: str) -> Tuple[int, int, int]:
+    """Lower is better: quotable first, then 12-45 words, then closest to ~25 words."""
     n = len(text.split())
     in_range = 0 if 12 <= n <= 45 else 1
-    return (in_range, abs(n - 25))
+    return (0 if _is_quotable(text) else 1, in_range, abs(n - 25))
 
 
 def select_quotes(

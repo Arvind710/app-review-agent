@@ -48,7 +48,7 @@ def test_docs_client_calls_insert_tool():
     assert result == "doc_123"
     tool_name, arguments = mock_call.call_args[0]
     assert tool_name == "google_docs_insert_top"
-    assert arguments == {"document_id": "doc_123", "content": "Test Content"}
+    assert arguments == {"document_id": "doc_123", "content": "Test Content", "format": "markdown"}
 
 def test_gmail_client_draft_tool_and_errors():
     """McpHttpGmailClient.create_draft uses the draft tool (never send) and
