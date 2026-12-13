@@ -39,3 +39,8 @@ line-length = 100
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "openpyxl>=3.1.5",
+]
