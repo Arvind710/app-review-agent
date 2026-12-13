@@ -29,7 +29,7 @@ def _mood_bar(p) -> str:
     praise = p.praise if p.praise is not None else p.reviews - p.complaints
     total = max(p.reviews, 1)
     pw, cw = 100 * praise / total, 100 * p.complaints / total
-    vs = " · ".join(x for x in p.detail.split(" · ")[1:] if x not in ("biggest pain",))
+    vs = " · ".join(x for x in p.detail.split(" · ")[1:] if x not in ("biggest pain", "most complaints"))
     return (
         f'<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:#EDEDEC;margin:6px 0 4px">'
         f'<div style="width:{pw:.1f}%;background:{GOOD}"></div>'
@@ -45,7 +45,7 @@ def _mood_bar(p) -> str:
 def _pills(p) -> str:
     out = status_pill("spike") if p.status == "spike" else ""
     if p.biggest_pain:
-        out += '<span class="pill pill-spike">Biggest pain</span>'
+        out += '<span class="pill pill-spike">Most complaints</span>'
     elif p.mostly_praise:
         out += '<span class="pill pill-below">Mostly praise</span>'
     return out
@@ -83,7 +83,9 @@ def render(db: ReadOnlyDB, iso_week: str):
     c2.metric("Average rating", f"{now.avg_rating:.2f} ★" if now.avg_rating else "–",
               delta=_delta(now.avg_rating, prev.avg_rating if prev else None, lambda d: f"{d:+.2f}"),
               help=f"Mean star rating of this week's reviews. {vs}")
-    usual = usual_complaint_share(db, iso_week)
+    # The pulse's own figure when it has one, so the card and the Doc agree
+    usual = (note.usual_complaint_share if note and note.usual_complaint_share is not None
+             else usual_complaint_share(db, iso_week))
     c3.metric("Complaints", f"{now.complaint_share:.0%}" if now.complaint_share is not None else "–",
               delta=(f"usually {usual:.0%}" if usual is not None else None),
               delta_color="off", delta_arrow="off",
@@ -112,7 +114,7 @@ def render(db: ReadOnlyDB, iso_week: str):
 
     st.markdown("## Top 3 themes")
     st.markdown('<p class="muted">What users talked about most this week, how they felt about it, '
-                'and one thing to do next.</p>', unsafe_allow_html=True)
+                + ("and a quote.</p>" if pains else "and one thing to do next.</p>"), unsafe_allow_html=True)
     if not note or not note.pain_points:
         st.info("No pulse was generated for this week. The table below still shows what reviewers wrote about.",
                 icon=":material/info:")
@@ -180,7 +182,7 @@ def render(db: ReadOnlyDB, iso_week: str):
             "the complaints; the count is the number of reviews in each group, and *Read these reviews* shows "
             "exactly those reviews. Each next step is written from that problem's reviews.\n"
             "- **Top 3 themes** are what users talked about most, by number of reviews. The theme with the most "
-            "complaints (**Biggest pain**) and any **Spike** always make the list.\n"
+            "complaints (**Most complaints**) and any **Spike** always make the list.\n"
             "- **Usual**: for each theme we count its complaints in each of the previous 12 weeks and take the "
             "average, e.g. *usual ~16 a week*. Weeks where the Play Store wasn't fully collected are skipped, since "
             "their few reviews would drag the average down.\n"

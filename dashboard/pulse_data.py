@@ -385,6 +385,7 @@ class PulseNote:
     users_praise: str = ""
     users_ask: str = ""
     problems: List[dict] = field(default_factory=list)   # pain points: problem, theme, reviews, action
+    usual_complaint_share: Optional[float] = None        # the pulse's own "usually X%"
 
 
 _PAIN_LINE = re.compile(r"^\d+\.\s+\*\*(.+?)\*\*\s+·\s+(.+?)\s+·\s+(\d+) reviews?\s+→\s+(.*)$")
@@ -411,7 +412,7 @@ def _status(detail: str) -> str:
 def _theme(m: "re.Match") -> PainPoint:
     detail = (m.group(2) or "").replace("**", "")
     p = PainPoint(theme=m.group(1), detail=detail, status=_status(detail),
-                  biggest_pain="biggest pain" in detail)
+                  biggest_pain=("biggest pain" in detail or "most complaints" in detail))
     if c := _COUNTS.search(detail):
         p.reviews, p.complaints, p.praise = int(c.group(1)), int(c.group(2)), int(c.group(3))
     elif c := _COUNTS_OLD.search(detail):
@@ -441,6 +442,8 @@ def parse_note(markdown: str, iso_week: str) -> PulseNote:
         if section == "this week":
             if not line.startswith("**"):  # the bold line is the mood numbers, shown as cards
                 summary.append(line)
+            elif m := re.search(r"\(usually (\d+)%\)", line):
+                note.usual_complaint_share = int(m.group(1)) / 100
         elif section == "pulse summary":
             summary.append(line)
         elif section == "top themes":
@@ -512,6 +515,18 @@ def pain_points(db: ReadOnlyDB, iso_week: str) -> List[dict]:
         return json.loads(row["content"]) if row else []
     except (TypeError, ValueError):
         return []
+
+
+def complaint_level(share: float, usual: Optional[float], n: int) -> str:
+    """'usual' | 'above' | 'below' | 'unknown': the pulse's rule. Above or below
+    only when the gap from the usual share is more than chance would explain at
+    this many reviews (about 2 standard errors)."""
+    if usual is None or not n:
+        return "unknown"
+    se = (usual * (1 - usual) / n) ** 0.5
+    if abs(share - usual) <= 2 * se:
+        return "usual"
+    return "above" if share > usual else "below"
 
 
 def usual_complaint_share(db: ReadOnlyDB, iso_week: str, n: int = 12) -> Optional[float]:

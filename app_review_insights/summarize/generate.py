@@ -156,7 +156,8 @@ def generate_weekly_note(
 
     mood = week_mood(themes, storage, iso_week, complaint_max_rating).as_dict()
     pain = biggest_pain(ranked)
-    quotes = select_quotes(top_themes, storage, complaint_max_rating=complaint_max_rating)
+    # Short whole sentences: the note has 3 quotes and 3 pain points inside 250 words
+    quotes = select_quotes(top_themes, storage, complaint_max_rating=complaint_max_rating, max_length=100)
     snippets = complaint_snippets(top_themes, storage, complaint_max_rating=complaint_max_rating)
     voice = voice_snippets(themes, storage, iso_week, complaint_max_rating)
     excluded = non_actionable_themes if non_actionable_themes is not None else ["Overall Satisfaction"]
@@ -199,57 +200,96 @@ def generate_weekly_note(
                       "spiking, surging or doubling.")
         llm_response = groq_client.generate_structured(SYSTEM_PROMPT, user_prompt + correction, response_model)
 
-    # The headline is one sentence; cap it in case the model ignores that (C6)
-    if len(llm_response.note_prose.split()) > 40:
-        llm_response.note_prose = truncate_to_word_count(llm_response.note_prose, 40)
+    def assemble(resp: LLMNoteResponse) -> WeeklyNote:
+        # The headline is one sentence; cap it in case the model ignores that (C6)
+        if len(resp.note_prose.split()) > 40:
+            resp.note_prose = truncate_to_word_count(resp.note_prose, 40)
+        # Post-generate action grounding (C5): an action is grounded in its pain point
+        # (whose theme may sit outside the top 3) or in a top theme
+        actions = validate_action_grounding(
+            resp.actions, list(dict.fromkeys(top_labels + [p.theme for p in pains])))
+        if len(actions) < 3:
+            logger.warning("Fewer than 3 actions generated. Pydantic should have caught this. Falling back.")
+            while len(actions) < 3:
+                actions.append(GeneratedAction(action="Review user feedback for additional insights.",
+                                               theme_label=top_labels[0]))
+        actions = actions[:3]
+        n = WeeklyNote(
+            title=f"App Review Pulse — {iso_week}",
+            iso_week=iso_week,
+            top_themes=top_labels,
+            theme_stats=stats,
+            quotes=quotes,
+            actions=actions,
+            note_prose=resp.note_prose,
+            low_signal=low_signal,
+            run_id=run_id,
+            generated_at=datetime.now(timezone.utc).isoformat(),
+            mood=mood,
+            biggest_pain=pain,
+            users_praise=resp.users_praise.strip(),
+            users_ask=resp.users_ask.strip(),
+            pain_points=[p.model_copy() for p in pains],
+        )
+        for p, a in zip(n.pain_points, n.actions):
+            a.theme_label = p.theme
+        return n
 
-    # Post-generate action grounding (C5): an action is grounded in its pain point
-    # (whose theme may sit outside the top 3) or in a top theme
-    llm_response.actions = validate_action_grounding(
-        llm_response.actions, list(dict.fromkeys(top_labels + [p.theme for p in pains])))
-    if len(llm_response.actions) < 3:
-        logger.warning("Fewer than 3 actions generated. Pydantic should have caught this. Falling back.")
-        while len(llm_response.actions) < 3:
-            llm_response.actions.append(GeneratedAction(action="Review user feedback for additional insights.", theme_label=top_labels[0]))
-    elif len(llm_response.actions) > 3:
-        llm_response.actions = llm_response.actions[:3]
-
-    note = WeeklyNote(
-        title=f"App Review Pulse — {iso_week}",
-        iso_week=iso_week,
-        top_themes=top_labels,
-        theme_stats=stats,
-        quotes=quotes,
-        actions=llm_response.actions,
-        note_prose=llm_response.note_prose,
-        low_signal=low_signal,
-        run_id=run_id,
-        generated_at=datetime.now(timezone.utc).isoformat(),
-        mood=mood,
-        biggest_pain=pain,
-        users_praise=llm_response.users_praise.strip(),
-        users_ask=llm_response.users_ask.strip(),
-        pain_points=pains,
-    )
-    for p, a in zip(note.pain_points, note.actions):
-        a.theme_label = p.theme
-    fit_to_length(note, max_words)
+    note = assemble(llm_response)
+    words = note_word_count(note)
+    if words > max_words:
+        # Ask for a shorter draft first: the model shortens whole sentences well,
+        # where the deterministic trim below can only cut them off
+        logger.warning("Note is %d words (> %d); asking for a shorter draft once.", words, max_words)
+        own = sum(len(x.split()) for x in [note.note_prose, note.users_praise, note.users_ask,
+                                             *[a.action for a in note.actions]])
+        budget = max(own - (words - max_words) - 10, 30)
+        correction = (f"\n\nYour previous draft made the note {words} words; the limit is {max_words}. The numbers, "
+                      f"quotes and pain points are fixed, so your own text (note_prose, the 3 actions, "
+                      f"users_praise and users_ask together) must total at most {budget} words; it was {own}. "
+                      f"Write it again within that budget. Every sentence must be complete.")
+        try:
+            shorter = assemble(groq_client.generate_structured(SYSTEM_PROMPT, user_prompt + correction, response_model))
+            if note_word_count(shorter) < words:
+                note = shorter
+        except GroqBudgetExceeded:
+            raise
+        except Exception as e:
+            logger.warning("Shorter draft failed; trimming instead: %s", e)
+    fit_to_length(note, max_words)  # last resort; a no-op when the draft fits
     for p, a in zip(note.pain_points, note.actions):
         p.action = a.action
     return note
 
 
+def _clip(text: str, max_words: int) -> str:
+    """Shorten LLM-written text to at most max_words at a clause boundary (comma,
+    semicolon, dash or "and"), ending with a full stop, so it still reads as a
+    sentence. Falls back to a plain word cut with "..." if no boundary fits."""
+    words = text.split()
+    if len(words) <= max_words:
+        return text
+    head = " ".join(words[:max_words])
+    cut = max(head.rfind(","), head.rfind(";"), head.rfind(" –"), head.rfind(" -"), head.rfind(" and "))
+    if cut >= len(head) // 2:
+        return head[:cut].rstrip(" ,;–-") + "."
+    return truncate_to_word_count(text, max_words)
+
+
 def fit_to_length(note: WeeklyNote, max_words: int = 250) -> WeeklyNote:
-    """The brief: keep the note scannable, <= 250 words. Trims in order of least
-    loss (support lines, headline, quotes, then actions) and never the numbers.
-    A trimmed quote stays a verbatim prefix of the review, ending in "..."."""
+    """The brief: keep the note scannable, <= 250 words. Last resort after the
+    model's shorter draft: quotes first (an ellipsis inside a quote is normal and
+    the quote stays a verbatim prefix), then the LLM's own text, cut at clause
+    boundaries. Never the numbers."""
     steps = [
-        lambda: setattr(note, "users_ask", truncate_to_word_count(note.users_ask, 12)),
-        lambda: setattr(note, "users_praise", truncate_to_word_count(note.users_praise, 12)),
-        lambda: setattr(note, "note_prose", truncate_to_word_count(note.note_prose, 15)),
-        lambda: setattr(note, "quotes", [_shorten_quote(q, 18) for q in note.quotes]),
-        lambda: [setattr(a, "action", truncate_to_word_count(a.action, 16)) for a in note.actions],
+        lambda: setattr(note, "quotes", [_shorten_quote(q, 16) for q in note.quotes]),
+        lambda: setattr(note, "users_ask", _clip(note.users_ask, 12)),
+        lambda: setattr(note, "users_praise", _clip(note.users_praise, 12)),
+        lambda: setattr(note, "quotes", [_shorten_quote(q, 12) for q in note.quotes]),
+        lambda: setattr(note, "note_prose", _clip(note.note_prose, 18)),
+        lambda: [setattr(a, "action", _clip(a.action, 14)) for a in note.actions],
         lambda: setattr(note, "quotes", [_shorten_quote(q, 10) for q in note.quotes]),
+        lambda: setattr(note, "note_prose", _clip(note.note_prose, 12)),
     ]
     if note_word_count(note) > max_words:
         logger.warning("Note is %d words (> %d); trimming.", note_word_count(note), max_words)

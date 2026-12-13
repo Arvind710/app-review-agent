@@ -57,7 +57,7 @@ def _theme_line(theme: str, s: dict | None, is_pain: bool) -> str:
         return f"- **{theme}**"
     if "praise" not in s:  # notes from before the mood split
         return f"- **{theme}**: {s['complaints']} complaints (1–3★) of {s['total']} reviews this week{_vs_usual(s)}"
-    pain = " · biggest pain" if is_pain else ""
+    pain = " · most complaints" if is_pain else ""
     vs = _vs_usual(s)
     # Normal weeks say nothing more (saves words); spikes, dips and "no baseline" are news
     vs = "" if "about their usual" in vs else vs

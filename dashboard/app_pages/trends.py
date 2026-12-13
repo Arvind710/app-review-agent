@@ -8,8 +8,8 @@ import html
 from dashboard import nav
 from dashboard.db import ReadOnlyDB
 from dashboard.pulse_data import (
-    pulse_note, theme_complaints_by_week, theme_palette, top_themes_by_week, version_reports, version_weekly,
-    week_options, week_range_label, week_short, weekly_overview,
+    complaint_level, pulse_note, theme_complaints_by_week, theme_palette, top_themes_by_week, version_reports, version_weekly,
+    usual_complaint_share, week_options, week_range_label, week_short, weekly_overview,
 )
 from dashboard.ui import PLOTLY_CONFIG, SERIES, style_fig
 
@@ -40,11 +40,18 @@ def render(db: ReadOnlyDB, iso_week: str):
 
     # 1. Complaint share
     last = df.dropna(subset=["complaint_share"])
-    if len(last) >= 2:
-        a, b = last["complaint_share"].iloc[-2], last["complaint_share"].iloc[-1]
-        # Same rule as the pulse: under 5 points is ordinary week-to-week noise
-        verb = "rose" if b >= a + 0.05 else "fell" if b <= a - 0.05 else "held steady"
-        st.markdown(f"## Complaints {verb}: {b:.0%} of reviews in the latest week, against {a:.0%} the week before")
+    usual = None
+    if len(last):
+        latest_week, b = last["iso_week"].iloc[-1], last["complaint_share"].iloc[-1]
+        note = pulse_note(db, latest_week)
+        usual = (note.usual_complaint_share if note and note.usual_complaint_share is not None
+                 else usual_complaint_share(db, latest_week))
+    if usual is not None:
+        # Same rule as the pulse: compared with the usual level, beyond chance only
+        level = complaint_level(b, usual, int(last["reviews"].iloc[-1]))
+        verb = {"usual": "at their usual level", "above": "above their usual level",
+                "below": "below their usual level"}.get(level, "")
+        st.markdown(f"## Complaints {verb}: {b:.0%} of reviews in the latest week, usually {usual:.0%}")
     else:
         st.markdown("## Share of reviews that are complaints")
     fig = go.Figure()
@@ -116,7 +123,7 @@ def _cell(c, colors) -> str:
         return "<td></td>"
     theme, n, spike, pain = c
     pills = ('<span class="pill pill-spike">Spike</span>' if spike else "") + \
-            ('<span class="pill pill-spike">Biggest pain</span>' if pain else "")
+            ('<span class="pill pill-spike">Most complaints</span>' if pain else "")
     return (f'<td><span style="color:{colors[theme]}">●</span> {html.escape(theme)} '
             f'<span class="muted">{n}</span> {pills}</td>')
 

@@ -265,7 +265,7 @@ def test_note_fits_250_words():
         biggest_pain="A", users_praise="word " * 25, users_ask="word " * 25,
     )
     md = render_markdown(note, dashboard_url="https://x")
-    assert "## Top themes" in md and "biggest pain" in md and "## What users are saying" in md
+    assert "## Top themes" in md and "most complaints" in md and "## What users are saying" in md
     from app_review_insights.summarize.generate import fit_to_length
     fit_to_length(note, 250)
     assert note_word_count(note) <= 250
@@ -334,3 +334,10 @@ def test_mood_is_usual_unless_beyond_chance():
     assert WeekMood(175, 3.3, 75, 100, None, 0.41, 12).status == "usual"     # 43% vs 41%
     assert WeekMood(175, 3.0, 95, 80, None, 0.41, 12).status == "above"      # 54% vs 41%
     assert WeekMood(175, 3.0, 95, 80, None, 0.41, 2).status == "no_baseline"
+
+
+def test_clip_ends_at_a_clause():
+    from app_review_insights.summarize.generate import _clip
+    t = "Users like the simple interface, clear investment details and having stocks, funds and gold in one app."
+    assert _clip(t, 12) == "Users like the simple interface, clear investment details and having stocks."
+    assert _clip("short one", 12) == "short one"

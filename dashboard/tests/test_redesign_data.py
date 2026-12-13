@@ -150,3 +150,13 @@ def test_parse_pain_point_lines():
     assert [q["problem"] for q in n.problems] == ["Price stops refreshing after update", "Support never answers tickets"]
     assert n.problems[0] == {"problem": "Price stops refreshing after update", "theme": "Trading Features",
                              "reviews": 14, "action": "Fix the price feed"}
+
+
+def test_complaint_level_and_note_usual():
+    from dashboard.pulse_data import complaint_level
+    assert complaint_level(0.43, 0.41, 175) == "usual"
+    assert complaint_level(0.55, 0.41, 175) == "above"
+    assert complaint_level(0.43, None, 175) == "unknown"
+    n = parse_note(NEW_NOTE.replace("(complaints 40% last week)", "(usually 42%)").replace(
+        "43% complaints", "43% complaints (usually 42%)"), "2026-W50")
+    assert n.usual_complaint_share == 0.42
