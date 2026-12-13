@@ -2,7 +2,7 @@ import typer
 import logging
 import sys
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from app_review_insights.config import load_config
 from app_review_insights.storage.db import Storage
 from app_review_insights.llm.factory import make_llm_client
@@ -10,6 +10,16 @@ from app_review_insights.publish.docs_mcp import DocsClient
 from app_review_insights.publish.gmail_mcp import GmailClient
 from app_review_insights.publish.mcp_http_client import McpHttpDocsClient, McpHttpGmailClient
 from app_review_insights.orchestrate.pipeline import Pipeline
+
+def last_complete_week(now: datetime = None) -> str:
+    """The most recent ISO week that has ended (Monday-Sunday, UTC). The scheduled
+    run fires Monday 06:00 UTC, so this is the week that just finished, never the
+    six-hour-old current one."""
+    now = now or datetime.utcnow()
+    last_sunday = now - timedelta(days=now.isoweekday())
+    year, week_num, _ = last_sunday.isocalendar()
+    return f"{year}-W{week_num:02d}"
+
 
 app = typer.Typer(help="App Review Analyst Agent")
 
@@ -71,10 +81,7 @@ def run(
     )
     
     if not week:
-        # Default to current ISO week
-        dt = datetime.utcnow()
-        year, week_num, _ = dt.isocalendar()
-        week = f"{year}-W{week_num:02d}"
+        week = last_complete_week()
         
     run_id = f"run_{uuid.uuid4().hex}"
     logger.info(f"Starting pipeline run for {week} (run_id: {run_id})")
