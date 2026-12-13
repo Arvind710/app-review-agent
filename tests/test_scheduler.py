@@ -1,0 +1,55 @@
+import pytest
+import yaml
+import os
+from unittest.mock import patch
+from app_review_insights.publish.mcp_http_client import McpHttpClient, McpHttpDocsClient, McpHttpGmailClient
+from requests.exceptions import RequestException
+
+def test_github_actions_workflow_valid():
+    """Verify the GitHub Actions workflow YAML is valid and configured correctly."""
+    workflow_path = os.path.join(os.path.dirname(__file__), "..", ".github", "workflows", "weekly-run.yml")
+    assert os.path.exists(workflow_path)
+
+    with open(workflow_path, "r") as f:
+        content = yaml.safe_load(f)
+
+    assert content["name"] == "Weekly App Review Pipeline"
+    assert "schedule" in content["on"]
+    assert "workflow_dispatch" in content["on"]
+
+    cron_expr = content["on"]["schedule"][0]["cron"]
+    assert cron_expr == "0 6 * * 1", f"Expected weekly cron on Monday 06:00, got {cron_expr}"
+
+    # Check secrets injection
+    steps = content["jobs"]["run-pipeline"]["steps"]
+    env_step = next(step for step in steps if step.get("name") == "Write .env from secrets")
+    assert "${{ secrets.GROQ_API_KEY }}" in env_step["run"]
+
+def test_docs_client_calls_insert_tool():
+    """McpHttpDocsClient.append_doc invokes the docs insert tool with the right args."""
+    docs_client = McpHttpDocsClient("https://mock-mcp-server.com", api_key="test-key")
+
+    with patch.object(McpHttpClient, "_call_tool", return_value="doc_123\n") as mock_call:
+        result = docs_client.append_doc("doc_123", "Test Content")
+
+    assert result == "doc_123"
+    tool_name, arguments = mock_call.call_args[0]
+    assert tool_name == "google_docs_insert_top"
+    assert arguments == {"document_id": "doc_123", "content": "Test Content"}
+
+def test_gmail_client_draft_tool_and_errors():
+    """McpHttpGmailClient.create_draft uses the draft tool (never send) and
+    propagates connection errors."""
+    gmail_client = McpHttpGmailClient("https://mock-mcp-server.com", api_key="test-key")
+
+    with patch.object(McpHttpClient, "_call_tool", return_value="draft_9\n") as mock_call:
+        draft_id = gmail_client.create_draft("Subject", "Body", "test@example.com")
+
+    assert draft_id == "draft_9"
+    tool_name, arguments = mock_call.call_args[0]
+    assert tool_name == "gmail_draft_email"
+    assert arguments["to"] == ["test@example.com"]
+
+    with patch.object(McpHttpClient, "_call_tool", side_effect=RequestException("Connection refused")):
+        with pytest.raises(RequestException):
+            gmail_client.create_draft("Subject", "Body", "test@example.com")

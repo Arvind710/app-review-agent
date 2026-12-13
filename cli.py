@@ -1,0 +1,112 @@
+import typer
+import logging
+import sys
+import uuid
+from datetime import datetime
+from app_review_insights.config import load_config
+from app_review_insights.storage.db import Storage
+from app_review_insights.llm.groq_client import GroqClient
+from app_review_insights.publish.docs_mcp import DocsClient
+from app_review_insights.publish.gmail_mcp import GmailClient
+from app_review_insights.publish.mcp_http_client import McpHttpDocsClient, McpHttpGmailClient
+from app_review_insights.orchestrate.pipeline import Pipeline
+
+app = typer.Typer(help="App Review Analyst Agent")
+
+logger = logging.getLogger(__name__)
+
+class DummyDocsClient(DocsClient):
+    def append_doc(self, document_id: str, content: str) -> str:
+        logger.warning(f"[DUMMY] append_doc: {document_id}")
+        return document_id
+
+class DummyGmailClient(GmailClient):
+    def create_draft(self, subject: str, body: str, to: str) -> str:
+        logger.warning(f"[DUMMY] create_draft: {subject}")
+        return f"draft_{uuid.uuid4().hex[:8]}"
+    def update_draft(self, draft_id: str, subject: str, body: str, to: str) -> None:
+        logger.warning(f"[DUMMY] update_draft: {draft_id}")
+    def send_email(self, subject: str, body: str, to: str) -> str:
+        logger.warning(f"[DUMMY] send_email: {subject} to {to}")
+        return f"sent_{uuid.uuid4().hex[:8]}"
+
+@app.command()
+def run(
+    dry_run: bool = typer.Option(False, "--dry-run", help="Run without side effects"),
+    week: str = typer.Option(None, "--week", help="ISO week (e.g. 2026-W28) to run for")
+):
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+    
+    try:
+        config = load_config()
+    except Exception as e:
+        logger.error(f"Configuration error: {e}")
+        sys.exit(1)
+        
+    storage = Storage()
+    
+    from app_review_insights.llm.budget import TokenBudgetGuard
+    budget_guard = TokenBudgetGuard(storage)
+    
+    # Instantiate clients
+    groq_client = GroqClient(
+        api_key=config.groq_api_key,
+        budget_guard=budget_guard,
+        model=config.groq_model_name,
+    )
+    
+    if config.docs_mcp_endpoint and config.google_doc_id:
+        logger.info(f"Using real Docs MCP client at {config.docs_mcp_endpoint}")
+        docs_client = McpHttpDocsClient(config.docs_mcp_endpoint, config.mcp_api_key)
+    else:
+        logger.warning("No Docs MCP endpoint configured, using dummy fallback")
+        docs_client = DummyDocsClient()
+        
+    if config.gmail_mcp_endpoint:
+        logger.info(f"Using real Gmail MCP client at {config.gmail_mcp_endpoint}")
+        gmail_client = McpHttpGmailClient(config.gmail_mcp_endpoint, config.mcp_api_key)
+    else:
+        logger.warning("No Gmail MCP endpoint configured, using dummy fallback")
+        gmail_client = DummyGmailClient()
+    
+    pipeline = Pipeline(
+        config=config,
+        storage=storage,
+        groq_client=groq_client,
+        docs_client=docs_client,
+        gmail_client=gmail_client
+    )
+    
+    if not week:
+        # Default to current ISO week
+        dt = datetime.utcnow()
+        year, week_num, _ = dt.isocalendar()
+        week = f"{year}-W{week_num:02d}"
+        
+    run_id = f"run_{uuid.uuid4().hex}"
+    logger.info(f"Starting pipeline run for {week} (run_id: {run_id})")
+    
+    try:
+        pipeline.run(run_id=run_id, iso_week=week, dry_run=dry_run)
+        logger.info("Pipeline execution completed.")
+    except Exception as e:
+        logger.error(f"Pipeline execution failed: {e}")
+        sys.exit(1)
+
+@app.command()
+def status():
+    """Show last run checkpoints (stub)"""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+    storage = Storage()
+    with storage._get_connection() as conn:
+        cursor = conn.execute("SELECT * FROM runs ORDER BY timestamp DESC LIMIT 5")
+        for row in cursor:
+            print(f"[{row['timestamp']}] Week: {row['iso_week']} - Stage: {row['stage']} - Status: {row['status']}")
+
+@app.command()
+def retry(week: str):
+    """Resume a specific failed week"""
+    run(dry_run=False, week=week)
+
+if __name__ == "__main__":
+    app()

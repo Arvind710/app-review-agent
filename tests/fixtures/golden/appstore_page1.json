@@ -1,0 +1,14 @@
+{
+  "feed": {
+    "entry": [
+      {
+        "id": {"label": "1111111"},
+        "author": {"name": {"label": "Jane Doe"}},
+        "title": {"label": "Great app"},
+        "content": {"label": "I really like this app, but it has some bugs.", "type": "text"},
+        "im:rating": {"label": "4"},
+        "updated": {"label": "2026-07-10T12:00:00-07:00"}
+      }
+    ]
+  }
+}

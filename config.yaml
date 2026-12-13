@@ -1,0 +1,13 @@
+app_id: "1404871703"
+storefronts:
+  - "us"
+  - "in"
+play_package_name: "com.nextbillion.groww"
+window_weeks: 12
+# Raised from 5: per-review assignment surfaces ~9 real themes; a cap of 5
+# forced complaint themes (support, fees, performance) into catch-all buckets.
+theme_cap: 9
+groq_model_name: "openai/gpt-oss-120b"
+min_word_count: 5
+filter_emoji: true
+filter_hindi: true
