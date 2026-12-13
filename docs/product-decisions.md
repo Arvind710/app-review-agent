@@ -1,0 +1,58 @@
+# Product decisions
+
+> **Summary.** What problem this agent solves, how the reference build approached it, and where this build departs from the brief and why. Pipeline details are in [pipeline/architecture.md](pipeline/architecture.md); the dashboard's design is in [dashboard/dashboarddesign.md](dashboard/dashboarddesign.md).
+
+## 1. The problem
+
+Product, support and leadership teams at a consumer fintech app (Groww) get thousands of App Store and Play Store reviews a quarter. Nobody reads them all. Someone skims a few, a loud complaint gets forwarded, and recurring problems surface late, usually only after the rating drops.
+
+The brief, set as a milestone of the NextLeap Product Manager Fellowship:
+
+- Pull 8–12 weeks of public reviews from both stores.
+- Group them into at most 5 themes.
+- Write a weekly one-page note (≤250 words) with the top 3 themes, 3 verbatim user quotes and 3 action ideas.
+- Publish the note to Google Docs and create a Gmail draft, **through MCP servers**, not hand-written Google API code.
+- Include no personal data.
+
+| Reader | What they need from the pulse |
+|---|---|
+| Product / Growth | Which problems to fix first, backed by real signals |
+| Support | What users are saying, so messaging matches |
+| Leadership | A one-page health check without reading raw reviews |
+
+## 2. The reference approach
+
+The course's reference build covered the same ground in a fixed sequence:
+1. Generate the spec: problem statement → architecture → phased implementation plan → edge cases.
+2. Download reviews: App Store RSS plus the public Play Store listing.
+3. Filter out reviews under 8 words, with emoji, or in Hindi.
+4. Cluster the reviews into themes, then summarise with Groq (`llama-3.3-70b-versatile`) within the free-tier limits.
+5. Build an MCP server with two tools (send email, append to Doc) and deploy it on Railway.
+6. As stretch goals, add a GitHub Actions schedule and a dashboard.
+
+## 3. What this build does differently, and why
+
+| Decision | Brief / reference | This build | Why |
+|---|---|---|---|
+| **Top themes ranked by complaints** | Top 3 = what users talk about most | Top 3 = most reviews rated 1–3★. Each theme shows its complaint count and total. Sentiment-only buckets ("Overall Satisfaction") are never ranked. | By volume, the 2026-W50 top 3 included two praise buckets, and the actions came down to "keep doing what works". Ranked by complaints, the top 3 became Trading Features (94 complaints), Customer Support (67) and App Performance (64), and every action names a specific fix. |
+| **Up to 9 themes** | At most 5 | Up to 9, with the pulse still showing the top 3 | Matching each review to a theme surfaced about 9 real themes. A cap of 5 forced support, fees and performance complaints into catch-all buckets, hiding exactly what the pulse is meant to show. |
+| **Quotes chosen for readability** | 3 verbatim quotes | Still verbatim, and checked against the source text. Chosen from complaints, 12–45 words, never containing a redaction marker | The longest review was usually a formal complaint letter starting with a redacted name. That reads badly and says little. |
+| **Drafts only, never send** | MCP server with a send-email tool | The send tool exists but is not registered. The server exposes draft and Docs tools only. | A leaked API key should not be able to send email as the account owner. A person reviews and sends. |
+| **Hardened MCP server** | Deployed server | Bearer auth on every route, document and recipient allowlists, Streamable HTTP | The server holds a Google OAuth token. Anyone who reaches it can act as that account. |
+| **Recoverable runs** | One-shot script | Checkpoint per stage, retry from the failed stage, publishing that can't post the same week twice, a daily token budget that defers rather than crashes | Weekly unattended runs fail in different places: rate limits, store feeds, the MCP host. A failed Monday run should resume, not duplicate. |
+| **PII scrubbing** | No PII in artifacts | Names, account numbers, digit runs and handles are scrubbed before storage and before the LLM sees the text. Each run's scrub counts are recorded. | 2026-W50 scrubbed 132 names, 86 account numbers, 28 digit runs and 2 handles. |
+| **Dashboard** | Optional | 7 pages: Pulse, Themes, Ratings and volume, Releases, Voice of customer, Actions, Pipeline health | A one-page note answers "what this week". The dashboard answers "since when" and "after which release". |
+
+## 4. What broke, and what changed (2026-12)
+
+The weekly Action failed 23 times in a row (July to December). Two causes were stacked:
+1. **The MCP SDK released a new major version.** An unpinned `pip install` pulled `mcp` 2.x, which renamed the client function the publisher imports.
+2. **Groq retired `llama-3.3-70b-versatile`.** This was hidden behind the first failure: every LLM call returned 404.
+
+**Fixes:**
+- CI installs exactly what `uv.lock` pins (`uv sync --frozen`), and a test asserts it.
+- `mcp` is pinned below 2.
+- The model comes from config (it had been hardcoded) and is now `openai/gpt-oss-120b`, with budget limits set to that model's free tier.
+- A CI workflow runs the full test suite on every push.
+
+**Lesson:** a scheduled job with no alerting fails silently. The dashboard's Pipeline health page makes a missed week visible.
