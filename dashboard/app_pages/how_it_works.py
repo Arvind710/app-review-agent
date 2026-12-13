@@ -1,4 +1,6 @@
 """How it works: what this is, how a weekly run happens, and the recent runs."""
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
@@ -6,8 +8,10 @@ from dashboard.config import PUBLIC_LINKS
 from dashboard.db import ReadOnlyDB
 from dashboard.pulse_data import week_range_label
 
+DEMO_VIDEO = Path(__file__).resolve().parents[2] / "docs" / "demo" / "demo.mp4"
+
 FILTER_REASONS = {
-    "too_short": "Fewer than 8 words",
+    "too_short": "Fewer than 5 words",
     "has_emoji": "Emoji-only or emoji-heavy",
     "hindi_language": "Mostly Hindi script (not supported yet)",
 }
@@ -22,6 +26,9 @@ def render(db: ReadOnlyDB, iso_week: str):
         "The pulse goes to a Google Doc and a Gmail draft through an MCP server; this dashboard is for the "
         "deeper questions."
     )
+    if DEMO_VIDEO.exists():
+        st.video(str(DEMO_VIDEO))
+        st.caption("A one-minute tour, from a product manager's point of view.")
     c1, c2, c3 = st.columns(3)
     c1.link_button("Read the weekly pulse Doc", PUBLIC_LINKS["pulse_doc"], icon=":material/description:", width="stretch")
     c2.link_button("Agent on GitHub", PUBLIC_LINKS["github"], icon=":material/code:", width="stretch")
@@ -30,7 +37,7 @@ def render(db: ReadOnlyDB, iso_week: str):
     st.markdown("## One weekly run")
     st.markdown(
         "1. **Collect**: fetch new reviews from both stores (a GitHub Action, Mondays 06:00 UTC).\n"
-        "2. **Clean**: drop reviews under 8 words, emoji-only and Hindi-script text; remove names, account "
+        "2. **Clean**: drop reviews under 5 words, emoji-only and Hindi-script text; remove names, account "
         "numbers and phone numbers before anything is stored or sent to the LLM.\n"
         "3. **Group into themes**: keyword rules first; an LLM (Claude Sonnet 5.5) labels what's left. "
         "Themes are fitted over 12 weeks so their names stay stable; each review is labelled by the LLM once and "

@@ -1,6 +1,6 @@
 # Product decisions
 
-> **Summary.** What problem this agent solves, how the reference build approached it, and where this build departs from the brief and why. Pipeline details are in [pipeline/architecture.md](pipeline/architecture.md); the dashboard's design is in [dashboard/dashboarddesign.md](dashboard/dashboarddesign.md).
+> **Summary.** What problem this agent solves, how the reference build approached it, and where this build departs from the brief and why. How it works is in [architecture.md](architecture.md); how good its labels are is in [eval.md](eval.md).
 
 ## 1. The problem
 
@@ -60,7 +60,7 @@ The weekly Action failed 23 times in a row (July to December). Two causes were s
 
 **Later (2026-12-13): moved from Groq to Claude Sonnet 5.5.** Groq's free plan (8K tokens a minute, 200K a day) made the 27-week backfill take days, and its paid Developer tier was closed to new upgrades. Every LLM step now calls Claude Sonnet 5.5 (`llm_provider: anthropic`), with schema-constrained structured outputs, so malformed JSON can't happen. Groq stays available as `llm_provider: groq`. Each review's LLM label is cached per model, so switching models never mixes labels. Cost: about $1–3 for the backfill, then cents per week.
 
-**Lesson:** a scheduled job with no alerting fails silently. The dashboard's Pipeline health page makes a missed week visible.
+**Lesson:** a scheduled job with no alerting fails silently. Tests now run on every push, a failed Monday run emails the repository owner, and a missing week is visible as a gap in the dashboard's week picker.
 
 **Tested patterns on Trends (2026-12-13).** The Trends page shows patterns across all comparable weeks only when they are beyond chance: complaint share in Indian market hours against other times (chi-square), the rating each theme's complaints cost (descriptive), themes whose complaints move together week to week (rank correlation of changes), and steady long-term change per theme (Kendall's trend test). Every theme or pair is tested, so p-values are Holm-corrected; "early signals" that pass only before correction are labelled as such. On the first 27 weeks: complaints are 46% of reviews in market hours against 36% otherwise (higher in 23 of 27 weeks); Trading Features complaints cost the most rating (0.18★); Account Statements and Customer Support complaints move together; no theme has a steady trend yet.
 

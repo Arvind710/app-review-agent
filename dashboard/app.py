@@ -52,9 +52,18 @@ def _week_label(w: str) -> str:
 # Week selection. The picker owns its value through a session key: passing a
 # changing index= instead makes Streamlit treat it as a new widget, so every
 # other pick was lost. ?week= seeds it, so a shared link opens that week.
+# The pick is also kept in a plain key ("week"): Streamlit drops a widget's
+# state when st.switch_page leaves the page mid-run (e.g. "Read these reviews"),
+# and switch_page clears ?week=, so without the copy the picker fell back to
+# the latest week.
 requested = st.query_params.get("week")
-if st.session_state.get("selected_week") not in weeks:
-    st.session_state["selected_week"] = requested if requested in weeks else default_week(db, weeks)
+if st.session_state.get("week") not in weeks:
+    st.session_state["week"] = requested if requested in weeks else default_week(db, weeks)
+st.session_state["selected_week"] = st.session_state["week"]
+
+
+def _keep_week():
+    st.session_state["week"] = st.session_state["selected_week"]
 
 
 def _page(module, title, icon, url_path, default=False):
@@ -77,7 +86,7 @@ current_page = st.navigation(list(nav.PAGES.values()), position="hidden")
 with st.sidebar:
     st.markdown("### 📊 App Review Pulse")
     st.markdown('<p class="muted" style="margin-top:-8px">Groww · updated every Monday</p>', unsafe_allow_html=True)
-    st.selectbox("Select week", weeks, key="selected_week", format_func=_week_label,
+    st.selectbox("Select week", weeks, key="selected_week", format_func=_week_label, on_change=_keep_week,
                  help="Weeks run Monday to Sunday. Every page shows the week picked here.")
     st.divider()
     for page in nav.PAGES.values():

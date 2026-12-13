@@ -90,14 +90,12 @@ def claude_marks(rows, remark):
 
 def human_marks():
     from openpyxl import load_workbook
-    files = sorted(EVAL.glob("[Hh]uman_marks*.xlsx"))
     out = {}
-    for f in files:  # a later file overrides an earlier one
-        ws = load_workbook(f, data_only=True)["Mark these"]
-        for r in ws.iter_rows(min_row=2, values_only=True):
-            if r[9] and r[4]:
-                out[r[9]] = {"theme_right": r[4], "right_theme": r[5],
-                             "pain_point_right": r[7] if r[6] != "(none)" else "n/a"}
+    ws = load_workbook(EVAL / "human_marks_completed.xlsx", data_only=True)["Mark these"]
+    for r in ws.iter_rows(min_row=2, values_only=True):
+        if r[9] and r[4]:
+            out[r[9]] = {"theme_right": r[4], "right_theme": r[5],
+                         "pain_point_right": r[7] if r[6] != "(none)" else "n/a"}
     return out
 
 

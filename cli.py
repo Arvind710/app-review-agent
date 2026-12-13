@@ -106,7 +106,7 @@ def run(
 
 @app.command()
 def status():
-    """Show last run checkpoints (stub)"""
+    """Show the last 5 runs and the stage each reached"""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
     storage = Storage()
     with storage._get_connection() as conn:

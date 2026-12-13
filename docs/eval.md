@@ -52,7 +52,7 @@ So sending the close calls to Claude is the obvious fix. See "Next" below.
 ## Method
 
 - **Sample:** 150 reviews from 2026-W42 to W49 (the weeks the current pipeline produced), 15 per theme, drawn with a fixed seed (`scripts/eval_sample.py`). Small themes get the same scrutiny as big ones. Overall accuracy is reweighted by each theme's real share of reviews.
-- **The person's check:** 50 of them (5 per theme) were marked by hand in `eval/Human_marks2.xlsx`. For each review: is the agent's theme what it's mainly about (Yes / No / Unsure, and the right theme if not)? Where the agent put the review under a pain point, does it describe that problem?
+- **The person's check:** 50 of them (5 per theme) were marked by hand in `eval/human_marks_completed.xlsx`. For each review: is the agent's theme what it's mainly about (Yes / No / Unsure, and the right theme if not)? Where the agent put the review under a pain point, does it describe that problem?
 - **Claude's check:** Claude Opus 5.5 marked all 150 with the same instructions and theme definitions (`scripts/eval_judge.py`). It's a different model from the pipeline's Claude Sonnet 5.5, so the agent doesn't grade its own labels. Where the person marked a review, the person's mark counts.
 - **How far Claude's marks can be trusted:** it agreed with the person on 35 of 50 reviews, or 35 of 43 where neither said Unsure (81%). Claude is the stricter marker. In 6 cases the person accepted a topic theme for short praise ("no 1 app for investment"), where Claude wanted Overall Satisfaction. Treat the 150-review figures as supporting the person's 50, not replacing them.
 - **Limits:**
@@ -63,7 +63,7 @@ So sending the close calls to Claude is the obvious fix. See "Next" below.
 ## Files
 
 - `eval/sample.csv`: the 150 reviews with the agent's labels.
-- `eval/human_marks.xlsx`: the blank marking sheet. `eval/Human_marks2.xlsx`: the person's marks.
+- `eval/human_marks.xlsx`: the blank marking sheet. `eval/human_marks_completed.xlsx`: the person's marks.
 - `eval/claude_marks.json`: Claude's marks.
 - `eval/results.json`: every score, the main confusions, and each review where Claude and the person disagreed.
 

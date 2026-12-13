@@ -18,7 +18,8 @@ This project uses environment variables (via `.env`) for all sensitive configura
 
 | Secret | Purpose |
 |--------|---------|
-| `GROQ_API_KEY` | Groq LLM API access |
+| `ANTHROPIC_API_KEY` | Claude API access (or `ant auth login` locally) |
+| `GROQ_API_KEY` | Only with `llm_provider: groq` |
 | `MCP_API_KEY` | Bearer token for the Google Workspace MCP server |
 | `DOCS_MCP_ENDPOINT` | URL of the MCP server (Docs tools) |
 | `GMAIL_MCP_ENDPOINT` | URL of the MCP server (Gmail tools) |
@@ -30,6 +31,7 @@ This project uses environment variables (via `.env`) for all sensitive configura
 ## Architecture Security Notes
 
 - The MCP server authenticates requests via Bearer token (`Authorization` header).
-- Google OAuth credentials are stored on the MCP server host only — they are never present in this repository.
-- The CI/CD pipeline injects secrets via GitHub Secrets at runtime.
+- In the weekly GitHub Action the MCP server runs on the runner for that job only and listens on localhost; it is never reachable from the internet. Its Google OAuth token comes from a GitHub secret and is never in this repository.
+- The server's Google scopes are `drive.file` (only Docs the app created) and `gmail.compose` (drafts), with allowlists for the one pulse Doc and the one recipient. It has no send-email tool.
+- The working database (with delivery records) is never committed; the public `data/dashboard_snapshot.db` drops delivery records, the recipient and the Doc ID, and the snapshot script refuses to write if any email address remains.
 - PII scrubbing is applied to review content before storage and summarization.
