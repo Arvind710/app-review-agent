@@ -2,7 +2,20 @@
 
 [![Watch the demo](demo/poster.jpg)](https://arvind710.github.io/app-review-agent/demo/demo.mp4)
 
-A short guided tour of the dashboard and the weekly pulse. The file is [`demo/demo.mp4`](demo/demo.mp4).
+A guided tour of about two minutes: what the project is and why it matters, then a walk through the dashboard with a cursor and numbered pop-ups. The file is [`demo/demo.mp4`](demo/demo.mp4).
+
+| Part | Where | What the pop-ups explain |
+|---|---|---|
+| What it is, why it matters | Opening cards | The weekly pulse; about 200 reviews a week; how it was checked |
+| How was this week? | This week: headline and numbers | The verdict is against the last 12 weeks; the grey "usually" note; the ⓘ tooltips |
+| What to fix | Top 3 pain points | A specific problem, counted, with a verbatim quote and a next step |
+| Can I trust it? | Read these reviews → Reviews | Exactly the reviews behind a count; filters for browsing everything |
+| What's new | Week picker → 26 Oct–1 Nov | A problem absent from the previous 4 weeks leads the pulse; what users praise and ask about |
+| Over time | Trends | Complaints against their usual level; which themes moved; shares not counts; picks stay when switching views |
+| Patterns | What the numbers say | Market hours; which complaints cost the most stars; only results that pass a significance test |
+| Releases | App versions | Each version in real use compared on complaints |
+| Follow-up | Problem tracker | Flagged problems against the 4 weeks before they were flagged; "needs attention" |
+| Delivery | The pulse Doc | Added every Monday and emailed, linking back to the dashboard |
 
 ## Re-recording
 
@@ -14,10 +27,10 @@ DASHBOARD_DB=data/dashboard_snapshot.db uv run streamlit run dashboard/app.py --
 
 # 2. Record: writes docs/demo/demo.mp4 and docs/demo/poster.jpg
 uv run --with playwright==1.49.1 playwright install chromium   # once
-uv run --with playwright==1.49.1 python scripts/demo/record_demo.py --week 2026-W48
+uv run --with playwright==1.49.1 --with numpy python scripts/demo/record_demo.py --week 2026-W48
 ```
 
-`scripts/demo/record_demo.py` drives Chromium through the dashboard and the public pulse Doc, places each pop-up beside the element it explains, cuts out page loads and encodes the result with ffmpeg. Change the story in `story()`; the pop-up text sits next to the step that shows it.
+`scripts/demo/record_demo.py` drives Chromium through the dashboard and the public pulse Doc, places each pop-up beside the element it explains, covers each page load with a marker colour and cuts those frames, then encodes the result with ffmpeg. Change the story in `story()`; the pop-up text sits next to the step that shows it.
 
 ## Showing it live (5 minutes)
 
