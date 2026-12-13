@@ -32,6 +32,12 @@ def test_github_actions_workflow_valid():
     assert run_step["env"]["GROQ_API_KEY"] == "${{ secrets.GROQ_API_KEY }}"
     assert run_step["env"]["MCP_API_KEY"] == "${{ secrets.MCP_API_KEY }}"
 
+    # The MCP server runs on the runner itself, reachable only over localhost
+    assert run_step["env"]["DOCS_MCP_ENDPOINT"].startswith("http://127.0.0.1")
+    mcp_step = next(step for step in steps if step.get("name") == "Start MCP server (localhost only)")
+    assert mcp_step["env"]["GOOGLE_TOKEN_JSON"] == "${{ secrets.GOOGLE_TOKEN_JSON }}"
+    assert "ALLOWED_DOCUMENT_IDS" in mcp_step["env"] and "ALLOWED_RECIPIENT_EMAILS" in mcp_step["env"]
+
 def test_docs_client_calls_insert_tool():
     """McpHttpDocsClient.append_doc invokes the docs insert tool with the right args."""
     docs_client = McpHttpDocsClient("https://mock-mcp-server.com", api_key="test-key")

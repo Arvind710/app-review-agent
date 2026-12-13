@@ -43,15 +43,48 @@ jobs:
       - name: Seed DB from snapshot if cache is empty
         run: test -f app_review_insights.db || cp data/dashboard_snapshot.db app_review_insights.db
 
+      # The Google Workspace MCP server runs on this runner, for this job only.
+      # It is never reachable from the internet; the pipeline talks to it over
+      # localhost with a bearer key, and both disappear when the job ends.
+      # Allowlists pin it to the one pulse Doc and the one recipient.
+      - name: Check out MCP server
+        uses: actions/checkout@v4
+        with:
+          repository: Arvind710/google-workspace-mcp-server
+          path: mcp-server
+
+      - name: Start MCP server (localhost only)
+        working-directory: mcp-server
+        env:
+          GOOGLE_TOKEN_JSON: ${{ secrets.GOOGLE_TOKEN_JSON }}
+          MCP_API_KEY: ${{ secrets.MCP_API_KEY }}
+          ALLOWED_DOCUMENT_IDS: ${{ secrets.GOOGLE_DOC_ID }}
+          ALLOWED_RECIPIENT_EMAILS: ${{ secrets.RECIPIENT_EMAIL }}
+          PORT: '8000'
+        run: |
+          uv sync --frozen --no-dev
+          nohup uv run python -m google_workspace_mcp.server > ../mcp-server.log 2>&1 &
+          # Ready when it answers at all (401 without a key is the expected reply).
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/mcp || true)
+            [ "$code" = "401" ] && echo "MCP server up" && exit 0
+            sleep 1
+          done
+          echo "MCP server did not start"; cat ../mcp-server.log; exit 1
+
       - name: Run pipeline
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           MCP_API_KEY: ${{ secrets.MCP_API_KEY }}
-          DOCS_MCP_ENDPOINT: ${{ secrets.DOCS_MCP_ENDPOINT }}
-          GMAIL_MCP_ENDPOINT: ${{ secrets.GMAIL_MCP_ENDPOINT }}
+          DOCS_MCP_ENDPOINT: http://127.0.0.1:8000
+          GMAIL_MCP_ENDPOINT: http://127.0.0.1:8000
           RECIPIENT_EMAIL: ${{ secrets.RECIPIENT_EMAIL }}
           GOOGLE_DOC_ID: ${{ secrets.GOOGLE_DOC_ID }}
         run: uv run python cli.py run
+
+      - name: MCP server log (on failure)
+        if: failure()
+        run: cat mcp-server.log || true
 
       - name: Refresh dashboard tables
         run: uv run python -m dashboard.postrun
