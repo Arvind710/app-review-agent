@@ -3,6 +3,8 @@ from typing import Dict, List, Optional
 
 from pydantic import BaseModel
 
+from app_review_insights.llm.errors import GroqBudgetExceeded
+
 logger = logging.getLogger(__name__)
 
 # Reserved label for reviews that match no theme. It is bookkeeping, not a
@@ -54,6 +56,8 @@ def propose_label(sample_texts: List[str], taxonomy: List[str], groq_client=None
     try:
         response = groq_client.generate_structured(system_prompt, user_prompt, LabelResponse)
         return response.label
+    except GroqBudgetExceeded:
+        raise  # the cluster stage defers; a partial taxonomy would skew the week
     except Exception as e:
         logger.error(f"Failed to propose label: {e}")
         return None
@@ -65,6 +69,7 @@ def classify_reviews(
     groq_client,
     batch_size: int = 12,
     max_chars: int = 150,
+    on_batch=None,
 ) -> Dict[int, str]:
     """
     Classify individual reviews into one of `allowed_labels` via the LLM.
@@ -96,13 +101,17 @@ def classify_reviews(
         )
         try:
             response = groq_client.generate_structured(system_prompt, user_prompt, BatchClassification)
+        except GroqBudgetExceeded:
+            raise
         except Exception as e:
             logger.warning("classify_reviews batch failed (%d reviews skipped): %s", len(batch), e)
             continue
         batch_set = set(batch)
-        for a in response.assignments:
-            if a.index in batch_set and a.label in allowed_labels:
-                results[a.index] = a.label
+        got = {a.index: a.label for a in response.assignments
+               if a.index in batch_set and a.label in allowed_labels}
+        results.update(got)
+        if on_batch:
+            on_batch(got)  # persisted as it goes, so a budget stop loses no paid-for labels
     logger.info("classify_reviews: %d of %d residual reviews classified", len(results), len(indices))
     return results
 

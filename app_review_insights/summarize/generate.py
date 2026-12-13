@@ -6,6 +6,7 @@ import re
 from app_review_insights.storage.db import Storage
 from app_review_insights.storage.models import ThemeRecord
 from app_review_insights.llm.groq_client import GroqClient
+from app_review_insights.llm.errors import GroqBudgetExceeded
 from collections import Counter
 
 from .models import LLMNoteResponse, WeeklyNote, GeneratedAction, PainPoint, PainPointsResponse
@@ -73,6 +74,8 @@ def find_pain_points(pool, groq_client, k: int = 3, min_reviews: int = 3, max_wo
     try:
         resp = groq_client.generate_structured(
             PAIN_SYSTEM_PROMPT, PAIN_USER_PROMPT_TEMPLATE.format(complaints="\n".join(lines)), PainPointsResponse)
+    except GroqBudgetExceeded:
+        raise  # defer the summarize stage rather than publish a pulse without pain points
     except Exception as e:
         logger.warning("Pain point grouping failed; the pulse falls back to theme actions: %s", e)
         return []

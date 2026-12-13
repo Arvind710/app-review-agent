@@ -135,6 +135,11 @@ class Pipeline:
                     themes = assigner.assign_themes(valid_reviews, run_id)
                     self.storage.save_theme_set(themes)
                     self.run_manager.advance_stage(checkpoint, "cluster")
+                except GroqBudgetExceeded:
+                    # Labels saved so far are cached; the next run picks up from here
+                    logger.warning("Groq budget exceeded during cluster. Deferring to next run.")
+                    self.run_manager.advance_stage(checkpoint, "cluster", "deferred")
+                    return
                 except Exception:
                     self.run_manager.advance_stage(checkpoint, "cluster", "failed")
                     raise

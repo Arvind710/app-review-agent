@@ -93,14 +93,16 @@ class ClusterAssigner:
             cached = self.label_store.get_review_labels([review_ids[i] for i in unmatched]) if self.label_store else {}
             classified = {idx: cached[review_ids[idx]] for idx in unmatched
                           if cached.get(review_ids[idx]) in allowed}
+            def _save(batch):
+                if self.label_store and batch:
+                    self.label_store.save_review_labels({review_ids[i]: lab for i, lab in batch.items()})
             fresh = classify_reviews(
                 {idx: texts[idx] for idx in unmatched if idx not in classified},
                 allowed,
                 self.groq_client,
+                on_batch=_save,
             )
             classified.update(fresh)
-            if self.label_store and fresh:
-                self.label_store.save_review_labels({review_ids[i]: lab for i, lab in fresh.items()})
             logger.info("LLM labels: %d reused, %d new", len(classified) - len(fresh), len(fresh))
             still_unmatched = []
             for idx in unmatched:
