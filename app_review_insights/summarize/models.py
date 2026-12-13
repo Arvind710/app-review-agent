@@ -20,6 +20,10 @@ class PainPointsResponse(BaseModel):
     pain_points: List[PainPointGroup] = Field(description="The most common specific problems, most reviews first.", max_length=5)
 
 
+class NewProblemResponse(BaseModel):
+    new_index: int = Field(description="Index of this week's first problem that is genuinely new, or -1 if none.")
+
+
 class PainPoint(BaseModel):
     """A specific problem inside this week's complaints, backed by the reviews that describe it."""
     problem: str

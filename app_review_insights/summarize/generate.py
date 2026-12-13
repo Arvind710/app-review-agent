@@ -9,7 +9,7 @@ from app_review_insights.llm.groq_client import GroqClient
 from app_review_insights.llm.errors import GroqBudgetExceeded
 from collections import Counter
 
-from .models import LLMNoteResponse, WeeklyNote, GeneratedAction, PainPoint, PainPointsResponse
+from .models import LLMNoteResponse, NewProblemResponse, WeeklyNote, GeneratedAction, PainPoint, PainPointsResponse
 from .select import (
     rank_by_volume, select_quotes, complaint_snippets, scope_to_week,
     biggest_pain, week_mood, voice_snippets, complaint_pool, pain_quote,
@@ -17,6 +17,7 @@ from .select import (
 )
 from .note_prompt import (
     SYSTEM_PROMPT, USER_PROMPT_TEMPLATE, PAIN_SYSTEM_PROMPT, PAIN_USER_PROMPT_TEMPLATE,
+    NEW_PROBLEM_SYSTEM_PROMPT, NEW_PROBLEM_USER_PROMPT_TEMPLATE,
 )
 
 logger = logging.getLogger(__name__)
@@ -110,6 +111,24 @@ def _mood_phrase(m: dict) -> str:
     return text
 
 
+def judge_new_problem(this_week: List[str], recent: List[str], client) -> Optional[int]:
+    """Index of this week's first genuinely new problem, -1 if none; None if the
+    check failed (the caller then falls back to its heuristic)."""
+    if not this_week or not recent:
+        return None
+    prompt = NEW_PROBLEM_USER_PROMPT_TEMPLATE.format(
+        recent="\n".join(f"- {r}" for r in dict.fromkeys(recent)),
+        this_week="\n".join(f"{i}: {p}" for i, p in enumerate(this_week)))
+    try:
+        resp = client.generate_structured(NEW_PROBLEM_SYSTEM_PROMPT, prompt, NewProblemResponse)
+    except GroqBudgetExceeded:
+        raise
+    except Exception as e:
+        logger.warning("New-problem check failed; using the word-overlap rule: %s", e)
+        return None
+    return resp.new_index if isinstance(resp, NewProblemResponse) else None
+
+
 def _whats_new_phrase(n) -> str:
     """The fact the headline sentence is about, decided by code (select.whats_new)."""
     if n.kind == "spike":
@@ -199,7 +218,8 @@ def generate_weekly_note(
         themes_context += ("\nTop pain points this week (specific problems, most reviews first). Write ONE action "
                            "per pain point, in this order, each naming the fix for that problem; tag each with the "
                            "pain point's theme:\n" + pains_context)
-    new = whats_new(stats, pains, previous_pain_points(storage, iso_week))
+    new = whats_new(stats, pains, previous_pain_points(storage, iso_week),
+                    judge=lambda now, recent: judge_new_problem(now, recent, groq_client))
     mood["whats_new"] = new.kind
     user_prompt = USER_PROMPT_TEMPLATE.format(
         mood_context=_mood_phrase(mood),

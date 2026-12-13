@@ -592,11 +592,14 @@ class WhatsNew:
 
 
 def whats_new(stats: Dict[str, dict], pains: list, previous: Dict[str, List[dict]],
-              recent_weeks: int = 4) -> WhatsNew:
+              recent_weeks: int = 4, judge=None) -> WhatsNew:
     """The one thing that is different about this week, decided by code:
     1. a theme whose complaints spiked beyond its usual week;
     2. else a pain point that wasn't one in the previous `recent_weeks` weeks;
-    3. else the problem flagged in the most of the previous weeks (persistent)."""
+    3. else the problem flagged in the most of the previous weeks (persistent).
+    `judge(this_week, recent)` decides which of this week's problem names is new
+    (an index, or -1); problem names are reworded every week, so word overlap
+    alone can't. Without a judge, a word-and-theme heuristic stands in."""
     spikes = [(t, s) for t, s in stats.items() if s.get("spike")]
     if spikes:
         t, s = max(spikes, key=lambda x: x[1]["complaints"] / max(x[1].get("baseline") or 1, 1))
@@ -606,6 +609,13 @@ def whats_new(stats: Dict[str, dict], pains: list, previous: Dict[str, List[dict
         return WhatsNew("spike", t, detail)
     recent_weeks_list = list(previous)[:recent_weeks]
     recent = [p for w in recent_weeks_list for p in previous[w]]
+    if judge is not None and previous and pains:
+        idx = judge([p.problem for p in pains], [q.get("problem", "") for q in recent])
+        if idx is not None and 0 <= idx < len(pains):
+            p = pains[idx]
+            return WhatsNew("new_problem", p.problem, f"{len(p.review_ids)} reviews, theme {p.theme}")
+        if idx is not None:
+            pains = []  # judged: nothing new (None means the check failed: use the heuristic)
     for p in pains:
         # New only if no recent pain point reads like it AND its theme was rarely a
         # pain point lately: problem names get reworded every week ("support slow"

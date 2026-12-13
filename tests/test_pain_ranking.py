@@ -433,3 +433,22 @@ def test_previous_pain_points_newest_run_per_week(tmp_path):
                                         content=json.dumps([{"problem": problem, "theme": "T"}])))
     prev = previous_pain_points(db, "2026-W49")
     assert list(prev) == ["2026-W47"] and prev["2026-W47"][0]["problem"] == "newer"
+
+
+def test_whats_new_uses_the_judge_when_given():
+    from app_review_insights.summarize.select import whats_new
+    calm = {"Fees": {"complaints": 8, "baseline": 7.0, "spike": False}}
+    prev = {"2026-W48": [{"problem": "Money withheld on withdrawal", "theme": "Payments"}]}
+    pains = [_pp("Withdrawals failing or stuck", "Payments"), _pp("Exit orders fail", "Trading")]
+    seen = {}
+
+    def judge(now, recent):
+        seen["args"] = (now, recent)
+        return 1
+
+    n = whats_new(calm, pains, prev, judge=judge)
+    assert (n.kind, n.subject) == ("new_problem", "Exit orders fail")
+    assert seen["args"] == (["Withdrawals failing or stuck", "Exit orders fail"], ["Money withheld on withdrawal"])
+    assert whats_new(calm, pains, prev, judge=lambda *_: -1).kind == "persistent"
+    # A failed check (None) falls back to the word-and-theme rule
+    assert whats_new(calm, pains, prev, judge=lambda *_: None).subject == "Withdrawals failing or stuck"

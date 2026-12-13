@@ -60,3 +60,17 @@ PAIN_USER_PROMPT_TEMPLATE = """This week's complaints (index: [theme] text):
 {complaints}
 
 Return JSON: {{"pain_points": [{{"problem": "...", "review_indices": [..]}}, ...]}}"""
+
+NEW_PROBLEM_SYSTEM_PROMPT = """You compare problems users of a stock trading app reported this week with the
+problems reported in the previous four weeks. A problem is the SAME if it describes the same underlying issue,
+even in different words (e.g. "Withdrawals stuck for days" and "Money withheld on withdrawal" are the same;
+"Exit orders fail" and "Brokerage too high" are different). Return the index of the first of this week's problems
+that is genuinely new, or -1 if every one was already reported."""
+
+NEW_PROBLEM_USER_PROMPT_TEMPLATE = """Problems reported in the previous four weeks:
+{recent}
+
+This week's problems (index: problem):
+{this_week}
+
+Return JSON: {{"new_index": <index or -1>}}"""
