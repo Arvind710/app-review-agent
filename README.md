@@ -1,10 +1,12 @@
 # App Review Pulse
 
-**Every Monday morning, an AI agent reads the past week's App Store and Play Store reviews of Groww and turns them into a one-page pulse:** whether the week was better or worse than usual, the specific problems users ran into, what to do about each, and what they praised. The pulse is published to a Google Doc and emailed to the team. A live dashboard shows how things change over time, and traces every number back to the reviews behind it.
+**Every Monday morning, an AI agent reads the past week's App Store and Play Store reviews of Groww and turns them into a one-page pulse:** whether the week was better or worse than usual, the specific problems users ran into, what to do about each, and what they praised. The pulse is published to a Google Doc and emailed to the team automatically, with nobody running anything. A live dashboard shows how things change over time, and traces every number back to the reviews behind it.
 
 **Live dashboard:** [groww-app-review-analyst-agent.streamlit.app](https://groww-app-review-analyst-agent.streamlit.app) · **Weekly pulse:** [Google Doc](https://docs.google.com/document/d/19_GAxeHcMSgWSvopYUb6wqC1Ni5jALdL_s3N5rPJSQo/edit) · **Label quality:** [evaluation](docs/eval.md)
 
-[![Watch the demo](docs/demo/poster.jpg)](https://arvind710.github.io/app-review-agent/demo/demo.mp4)
+[![Watch the 54-second demo](docs/demo/poster.jpg)](https://arvind710.github.io/app-review-agent/demo/highlights.mp4)
+
+Want the details? Watch the [full two-minute tour](https://arvind710.github.io/app-review-agent/demo/full-tour.mp4) of every page.
 
 ## The problem
 

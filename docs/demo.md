@@ -1,8 +1,15 @@
 # Demo
 
-[![Watch the demo](demo/poster.jpg)](https://arvind710.github.io/app-review-agent/demo/demo.mp4)
+Two cuts, recorded by the same script:
 
-A guided tour of about two minutes: what the project is and why it matters, then a walk through the dashboard with a cursor and numbered pop-ups. The file is [`demo/demo.mp4`](demo/demo.mp4).
+- **[Highlights](https://arvind710.github.io/app-review-agent/demo/highlights.mp4)** (54 s): the README thumbnail. What it is, one week's verdict and pain points, the reviews behind a count, a new problem, a tested pattern, the problem tracker and delivery.
+- **[Full tour](https://arvind710.github.io/app-review-agent/demo/full-tour.mp4)** (2:24): every page, for someone who will use the dashboard.
+
+[![Watch the highlights](demo/poster.jpg)](https://arvind710.github.io/app-review-agent/demo/highlights.mp4)
+
+## The full tour
+
+What the project is and why it matters, then a walk through the dashboard with a cursor and numbered pop-ups. The file is [`demo/full-tour.mp4`](demo/full-tour.mp4).
 
 | Part | Where | What the pop-ups explain |
 |---|---|---|
@@ -19,18 +26,19 @@ A guided tour of about two minutes: what the project is and why it matters, then
 
 ## Re-recording
 
-The video is recorded by a script, so it can be redone after the dashboard changes.
+The videos are recorded by a script, so it can be redone after the dashboard changes.
 
 ```bash
 # 1. Serve the dashboard on the public snapshot
 DASHBOARD_DB=data/dashboard_snapshot.db uv run streamlit run dashboard/app.py --server.port 8501
 
-# 2. Record: writes docs/demo/demo.mp4 and docs/demo/poster.jpg
+# 2. Record: docs/demo/highlights.mp4 (+ poster.jpg) and docs/demo/full-tour.mp4
 uv run --with playwright==1.49.1 playwright install chromium   # once
-uv run --with playwright==1.49.1 --with numpy python scripts/demo/record_demo.py --week 2026-W48
+uv run --with playwright==1.49.1 --with numpy python scripts/demo/record_demo.py --cut highlights
+uv run --with playwright==1.49.1 --with numpy python scripts/demo/record_demo.py --cut full
 ```
 
-`scripts/demo/record_demo.py` drives Chromium through the dashboard and the public pulse Doc, places each pop-up beside the element it explains, covers each page load with a marker colour and cuts those frames, then encodes the result with ffmpeg. Change the story in `story()`; the pop-up text sits next to the step that shows it.
+`scripts/demo/record_demo.py` drives Chromium through the dashboard and the public pulse Doc, places each pop-up beside the element it explains, covers each page load with a marker colour and cuts those frames, then encodes the result with ffmpeg. Change the stories in `story_highlights()` and `story_full()`; the pop-up text sits next to the step that shows it.
 
 ## Showing it live (5 minutes)
 
