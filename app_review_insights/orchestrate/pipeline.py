@@ -1,3 +1,4 @@
+from typing import Optional
 import logging
 from datetime import datetime, timezone
 
@@ -41,7 +42,20 @@ class Pipeline:
         self.run_manager = RunManager(storage)
         self.idempotency = IdempotencyManager(storage)
 
-    def run(self, run_id: str, iso_week: str, dry_run: bool = False):
+    @staticmethod
+    def as_of(iso_week: str, now: Optional[datetime] = None) -> datetime:
+        """The moment a week's run looks back from: the end of that ISO week
+        (Sunday 23:59:59 UTC), or now if the week isn't over. Using the run's
+        week rather than today keeps a re-run or backfill of a past week on
+        that week's reviews."""
+        year, week = int(iso_week[:4]), int(iso_week.split("W")[1])
+        week_end = datetime.fromisocalendar(year, week, 7).replace(
+            hour=23, minute=59, second=59, tzinfo=timezone.utc)
+        now = now or datetime.now(timezone.utc)
+        return min(now, week_end)
+
+    def run(self, run_id: str, iso_week: str, dry_run: bool = False, publish: bool = True):
+        as_of = self.as_of(iso_week)
         start_time = datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
         checkpoint = self.run_manager.get_or_create_run(run_id, iso_week)
         
@@ -55,12 +69,12 @@ class Pipeline:
             if not dry_run:
                 try:
                     app_store = AppStoreSource(app_id=self.config.app_id, storefronts=self.config.storefronts)
-                    play_store = PlayStoreSource(play_package_name=self.config.play_package_name, storefronts=self.config.storefronts)
+                    play_store = PlayStoreSource(play_package_name=self.config.play_package_name, storefronts=self.config.storefronts, max_pages=self.config.play_max_pages)
                     raw_reviews = []
                     
                     try:
                         # Use naive UTC datetimes to match the naive review dates from ingestion adapters
-                        window_end = datetime.utcnow()
+                        window_end = as_of.replace(tzinfo=None)
                         window_start = window_end - __import__('datetime').timedelta(weeks=self.config.window_weeks)
                         app_reviews = app_store.fetch(window_start, window_end)
                         raw_reviews.extend(app_reviews)
@@ -102,7 +116,7 @@ class Pipeline:
             logger.info("Starting window stage...")
             if not dry_run:
                 try:
-                    valid_reviews, is_low_signal = get_windowed_reviews(self.storage, datetime.now(timezone.utc), self.config)
+                    valid_reviews, is_low_signal = get_windowed_reviews(self.storage, as_of, self.config)
                     self.storage.set_run_low_signal(run_id, int(is_low_signal))
                     self.run_manager.advance_stage(checkpoint, "window", output_pointer=str(len(valid_reviews)))
                 except Exception:
@@ -114,7 +128,7 @@ class Pipeline:
             logger.info("Starting cluster stage...")
             if not dry_run:
                 try:
-                    valid_reviews, _ = get_windowed_reviews(self.storage, datetime.now(timezone.utc), self.config)
+                    valid_reviews, _ = get_windowed_reviews(self.storage, as_of, self.config)
                     taxonomy = TaxonomyManager(self.config)
                     assigner = ClusterAssigner(self.config, taxonomy, self.groq_client)
                     themes = assigner.assign_themes(valid_reviews, run_id)
@@ -130,7 +144,7 @@ class Pipeline:
             if not dry_run:
                 try:
                     themes = self.storage.get_themes_for_run(run_id)
-                    valid_reviews, is_low_signal = get_windowed_reviews(self.storage, datetime.now(timezone.utc), self.config)
+                    valid_reviews, is_low_signal = get_windowed_reviews(self.storage, as_of, self.config)
                     
                     # Recover play_failed flag from meta artifact
                     play_failed = False
@@ -169,7 +183,9 @@ class Pipeline:
                     raise
                     
         # 5. Publish Doc
-        if self.run_manager.should_run_stage(checkpoint, "publish_doc"):
+        if not publish:
+            logger.info("Publishing skipped (--no-publish): no Doc entry or email draft for this run.")
+        if publish and self.run_manager.should_run_stage(checkpoint, "publish_doc"):
             logger.info("Starting publish_doc stage...")
             if not dry_run:
                 try:
@@ -199,7 +215,7 @@ class Pipeline:
                     return
 
         # 6. Publish Email
-        if self.run_manager.should_run_stage(checkpoint, "publish_email"):
+        if publish and self.run_manager.should_run_stage(checkpoint, "publish_email"):
             logger.info("Starting publish_email stage...")
             if not dry_run:
                 try:

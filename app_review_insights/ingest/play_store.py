@@ -9,13 +9,14 @@ from .base import RawReview, ReviewSource
 logger = logging.getLogger(__name__)
 
 class PlayStoreSource(ReviewSource):
-    def __init__(self, play_package_name: str, storefronts: List[str]):
+    def __init__(self, play_package_name: str, storefronts: List[str], max_pages: int = 5):
         """
         :param play_package_name: The package name of the app (e.g. 'com.nextbillion.groww')
         :param storefronts: List of country codes to fetch reviews from (e.g. ['us', 'in'])
         """
         self.play_package_name = play_package_name
         self.storefronts = storefronts
+        self.max_pages = max_pages
 
     def fetch(self, window_start: datetime, window_end: datetime) -> List[RawReview]:
         if not self.play_package_name:
@@ -27,11 +28,11 @@ class PlayStoreSource(ReviewSource):
         for sf in self.storefronts:
             logger.info(f"Fetching from Play Store storefront: {sf}")
             try:
-                # Scrape reviews with pagination up to 5 pages (5000 reviews max per storefront)
+                # Newest first, up to max_pages pages of 1,000 reviews per storefront
                 continuation_token = None
                 pages_fetched = 0
                 
-                while pages_fetched < 5:
+                while pages_fetched < self.max_pages:
                     result, continuation_token = reviews(
                         self.play_package_name,
                         lang='en',
@@ -67,6 +68,9 @@ class PlayStoreSource(ReviewSource):
                         
                     pages_fetched += 1
                     if not continuation_token:
+                        break
+                    # Sorted newest first: once a page reaches past the window, older pages can't help
+                    if min((r['at'] for r in result if r.get('at')), default=window_start) < window_start:
                         break
                         
             except Exception as e:

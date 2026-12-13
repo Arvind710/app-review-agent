@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     app_id: str = Field(..., description="App Store app ID")
     storefronts: List[str] = Field(default_factory=lambda: ["us"], description="App Store storefronts")
     play_package_name: Optional[str] = Field(None, description="Play package name")
+    play_max_pages: int = Field(5, ge=1, le=100, description="Play Store pages (up to 1,000 reviews each) to read per run; raise it to backfill past weeks")
     play_export_path: Optional[str] = Field(None, description="Play Store CSV export path")
     
     # Window

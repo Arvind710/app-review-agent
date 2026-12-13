@@ -110,9 +110,9 @@ def test_tpd_exhausted_defers(temp_storage):
     
     # Simulate we've used almost all the daily budget
     with patch.object(guard, '_get_day_bucket', return_value="2024-01-01"):
-        guard.record_usage(89500)
+        guard.record_usage(179500)
         
-        # Now asking for 600 more tokens should exceed 90,000 TPD
+        # Now asking for 600 more tokens should exceed 180,000 TPD
         with pytest.raises(GroqBudgetExceeded):
             guard.wait_if_needed(600)
 

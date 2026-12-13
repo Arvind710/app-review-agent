@@ -33,7 +33,8 @@ class DummyGmailClient(GmailClient):
 @app.command()
 def run(
     dry_run: bool = typer.Option(False, "--dry-run", help="Run without side effects"),
-    week: str = typer.Option(None, "--week", help="ISO week (e.g. 2026-W28) to run for")
+    week: str = typer.Option(None, "--week", help="ISO week (e.g. 2026-W28) to run for"),
+    no_publish: bool = typer.Option(False, "--no-publish", help="Analyse and store only; no Doc entry or email draft (for backfills)")
 ):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
     
@@ -87,7 +88,7 @@ def run(
     logger.info(f"Starting pipeline run for {week} (run_id: {run_id})")
     
     try:
-        pipeline.run(run_id=run_id, iso_week=week, dry_run=dry_run)
+        pipeline.run(run_id=run_id, iso_week=week, dry_run=dry_run, publish=not no_publish)
     except Exception as e:
         logger.error(f"Pipeline execution failed: {e}")
         sys.exit(1)
@@ -114,7 +115,7 @@ def status():
 @app.command()
 def retry(week: str):
     """Resume a specific failed week"""
-    run(dry_run=False, week=week)
+    run(dry_run=False, week=week, no_publish=False)
 
 if __name__ == "__main__":
     app()

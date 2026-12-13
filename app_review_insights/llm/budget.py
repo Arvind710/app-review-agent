@@ -7,16 +7,16 @@ from .errors import GroqBudgetExceeded
 
 logger = logging.getLogger(__name__)
 
-# Groq free-tier limits for openai/gpt-oss-120b (from the x-ratelimit-limit-*
-# response headers, 2026-12). TPD is kept at the conservative 100K.
+# Groq free-plan limits for openai/gpt-oss-120b, as shown on the account's
+# console Limits page (2026-12-13): 30 RPM, 1K RPD, 8K TPM, 200K TPD.
 MAX_TPM = 8000
-MAX_TPD = 100000
+MAX_TPD = 200000
 MAX_RPM = 30
 MAX_RPD = 1000
 
 # Headroom to avoid hitting exact limits
 BUDGET_TPM_LIMIT = 7000
-BUDGET_TPD_LIMIT = 90000
+BUDGET_TPD_LIMIT = 180000
 BUDGET_RPM_LIMIT = 28
 BUDGET_RPD_LIMIT = 900
 
