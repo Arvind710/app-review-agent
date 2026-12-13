@@ -168,3 +168,7 @@ def test_versions_in_use():
     reps = [mk("18.29.0", "2026-W50"), mk("18.28.1", "2026-W49"), mk("18.22.0", "2026-W44")]
     assert [r.version for r in versions_in_use(reps, ["2026-W47", "2026-W48", "2026-W49", "2026-W50"])] == \
         ["18.29.0", "18.28.1"]
+    # Reviewed recently, but only by a few stragglers: no longer in use
+    reps[1].latest_share = 0.0
+    assert [r.version for r in versions_in_use(reps, ["2026-W47", "2026-W48", "2026-W49", "2026-W50"])] == \
+        ["18.29.0"]

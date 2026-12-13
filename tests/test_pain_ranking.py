@@ -341,3 +341,19 @@ def test_clip_ends_at_a_clause():
     t = "Users like the simple interface, clear investment details and having stocks, funds and gold in one app."
     assert _clip(t, 12) == "Users like the simple interface, clear investment details and having stocks."
     assert _clip("short one", 12) == "short one"
+
+
+def test_praise_quote_is_whole_and_not_a_question(tmp_path):
+    from app_review_insights.summarize.select import select_quotes
+    db = Storage(str(tmp_path / "q.db"))
+    rows = [
+        _review("p_q", "Groww Incident: can we trust our mutual funds dashboards after this week?", 5),
+        _review("p_long", "Excellent app for investing, the interface is smooth and I can track every mutual fund "
+                          "and stock I own without any trouble at all, really good.", 5),
+        _review("p_ok", "Smooth app, easy to track my mutual funds and stocks in one simple place.", 5),
+    ]
+    for r in rows:
+        db.upsert_review(r)
+    theme = ThemeRecord("t", "run", "Investment Experience", 3, [r.review_id for r in rows])
+    assert select_quotes([theme], db, max_length=100) == [
+        "Smooth app, easy to track my mutual funds and stocks in one simple place."]

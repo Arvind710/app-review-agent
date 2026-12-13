@@ -318,10 +318,16 @@ def version_reports(db: ReadOnlyDB, up_to_week: str, min_reviews: int = 30, limi
     return out
 
 
+IN_USE_MIN_SHARE = 0.03  # below this share of the latest week's reviews, a version is a straggler
+
+
 def versions_in_use(reports: List[VersionReport], recent_weeks: List[str]) -> List[VersionReport]:
-    """Versions still being reviewed in the given recent weeks (newest first)."""
+    """Versions people still use (newest first): reviewed in the recent weeks and at
+    least 3% of the latest week's reviews, so a few stragglers on an old release
+    don't make it this week's news."""
     recent = set(recent_weeks)
-    return [r for r in reports if r.last_week in recent]
+    return [r for r in reports if r.last_week in recent
+            and (r.latest_share is None or r.latest_share >= IN_USE_MIN_SHARE)]
 
 
 def _standout_theme(db: ReadOnlyDB, version: str, weeks: List[str], min_complaints: int = 5):

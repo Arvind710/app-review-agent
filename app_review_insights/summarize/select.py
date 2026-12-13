@@ -473,8 +473,18 @@ def select_quotes(
             continue
         complaints = [r for r in reviews if _is_complaint(r.rating, complaint_max_rating)]
         praise = [r for r in reviews if r.rating is not None and r.rating > complaint_max_rating]
-        pool = (praise if len(praise) > len(complaints) else complaints) or reviews
-        best = min(pool, key=lambda r: (_quote_score(r.text), r.review_id))
+        is_praise = len(praise) > len(complaints) and bool(praise)
+        pool = (praise if is_praise else complaints) or reviews
+
+        def key(r):
+            quotable, clear, in_range, dist = _quote_score(r.text)
+            # A quote cut to fit loses its point, so whole quotes come first; and a
+            # praise quote that asks a question ("Can we trust...?") isn't praise
+            whole = 0 if len(r.text.strip()) <= max_length else 1
+            asks = 1 if is_praise and "?" in r.text else 0
+            return (quotable, clear, asks, whole, in_range, dist, r.review_id)
+
+        best = min(pool, key=key)
         quotes.append(_readable_excerpt(best.text, max_length))
     return quotes
 
