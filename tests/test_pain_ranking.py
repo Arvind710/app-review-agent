@@ -63,7 +63,8 @@ def test_quotes_prefer_short_complaints_without_redactions(themes, storage):
     ranked = [t for t, _ in rank_by_pain(themes, storage, exclude=["Overall Satisfaction"])]
     quotes = select_quotes(ranked, storage)
     assert quotes[0].startswith("App freezes on the order screen")
-    assert quotes[1].startswith("The new layout hides my holdings")  # the complaint, not the praise
+    # User Experience is mostly praise (8 of 9), so its quote is praise
+    assert quotes[1].startswith("Very clean and simple interface")
     assert all("[REDACTED" not in q for q in quotes)
 
 
@@ -178,7 +179,7 @@ def test_scope_to_week_keeps_only_that_weeks_members(weekly):
 def test_render_says_how_the_week_compares():
     from app_review_insights.summarize.render import _vs_usual
     assert "up 4.0×" in _vs_usual({"complaints": 12, "baseline": 3.0, "spike": True})
-    assert "about its usual ~15" in _vs_usual({"complaints": 15, "baseline": 15.0, "spike": False})
+    assert "about their usual ~15" in _vs_usual({"complaints": 15, "baseline": 15.0, "spike": False})
     assert _vs_usual({"complaints": 5, "baseline": None, "spike": False}) == " · no baseline yet"
     assert _vs_usual({"complaints": 5, "total": 9}) == ""  # notes made before baselines existed
 
@@ -195,3 +196,148 @@ def test_clear_quote_beats_text_speak_with_numbers():
     unclear = "Can u solve this part On option trading 0.25 on the target behind gap hit and also 0.25 sl hit after sl. set point"
     clear = "The app takes so long to load the strike price chart that I miss my entry every single morning."
     assert _quote_score(clear) < _quote_score(unclear)
+
+
+# --- most talked about, with mood -------------------------------------------
+from app_review_insights.summarize.select import (  # noqa: E402
+    rank_by_volume, biggest_pain, week_mood, voice_snippets,
+)
+
+
+def test_volume_ranks_what_users_talk_about_most(themes, storage):
+    ranked = rank_by_volume(themes, storage, exclude=["Overall Satisfaction"])
+    assert [t.label for t, _ in ranked] == ["User Experience", "App Performance"]
+    ux = ranked[0][1]
+    assert (ux.total, ux.complaints, ux.praise) == (9, 1, 8)
+    assert biggest_pain(ranked) == "App Performance"
+
+
+def test_volume_keeps_the_biggest_pain_in_the_top(themes, storage):
+    top = [t.label for t, _ in rank_by_volume(themes, storage, exclude=["Overall Satisfaction"], k=1)]
+    assert top == ["App Performance"]  # 9 reviews of mostly praise lose the only slot to the pain
+
+
+def test_volume_keeps_a_spike(weekly):
+    db, themes = weekly
+    # Add a big, calm theme that outranks Support on volume
+    calm = [_wk(f"k{i}", "2026-W44", 5) for i in range(30)]
+    for r in calm:
+        db.upsert_review(r)
+    themes.append(ThemeRecord("calm", "run", "Investing", 30, [r.review_id for r in calm]))
+    top = [t.label for t, _ in rank_by_volume(themes, db, iso_week="2026-W44", k=2)]
+    # By volume the top 2 are Investing and Trading; the Support spike is news, so it
+    # takes the slot of the calm theme, not of Trading (the week's biggest pain)
+    assert top == ["Trading", "Customer Support"]
+
+
+def test_week_mood_counts_every_review(themes, storage):
+    m = week_mood(themes, storage, "2026-W49")
+    assert (m.total, m.complaints, m.praise) == (24, 16, 8)
+    assert m.prev_complaint_share is None
+
+
+def test_voice_finds_praise_and_questions(tmp_path):
+    db = Storage(str(tmp_path / "v.db"))
+    rows = [
+        _review("p1", "Love how simple the mutual fund SIP setup is, took me two minutes.", 5),
+        _review("q1", "How do I download my tax P&L statement? I cannot find it anywhere.", 3),
+        _review("c1", "App crashed at market open and my order failed again today.", 1),
+    ]
+    for r in rows:
+        db.upsert_review(r)
+    v = voice_snippets([ThemeRecord("t", "run", "X", 3, ["p1", "q1", "c1"])], db, "2026-W49")
+    assert v["praise"][0].startswith("Love how simple")
+    assert v["questions"][0].startswith("How do I download")
+
+
+def test_note_fits_250_words():
+    from app_review_insights.summarize.generate import note_word_count
+    from app_review_insights.summarize.models import WeeklyNote, GeneratedAction
+    from app_review_insights.summarize.render import render_markdown
+    note = WeeklyNote(
+        title="App Review Pulse — 2026-W50", iso_week="2026-W50",
+        top_themes=["A", "B", "C"],
+        theme_stats={k: {"total": 30, "complaints": 20, "praise": 10, "baseline": 15.0, "spike": False} for k in "ABC"},
+        quotes=["word " * 28] * 3,
+        actions=[GeneratedAction(action="word " * 22, theme_label=k) for k in "ABC"],
+        note_prose="word " * 30, low_signal=False, run_id="r", generated_at="2026-12-13T10:00:00+00:00",
+        mood={"total": 175, "avg_rating": 3.3, "complaints": 75, "praise": 80, "prev_complaint_share": 0.4},
+        biggest_pain="A", users_praise="word " * 25, users_ask="word " * 25,
+    )
+    md = render_markdown(note, dashboard_url="https://x")
+    assert "## Top themes" in md and "most complaints" in md and "## What users are saying" in md
+    from app_review_insights.summarize.generate import fit_to_length
+    fit_to_length(note, 250)
+    assert note_word_count(note) <= 250
+    assert note.actions[0].action.strip() and note.quotes[0].strip()
+
+
+# --- pain points: specific problems, counted from real reviews -----------------
+from app_review_insights.summarize.generate import find_pain_points  # noqa: E402
+from app_review_insights.summarize.models import PainPointsResponse, PainPointGroup  # noqa: E402
+from app_review_insights.summarize.select import complaint_pool  # noqa: E402
+
+
+class _FakeGroq:
+    def __init__(self, response):
+        self.response, self.calls = response, 0
+
+    def generate_structured(self, system, user, model):
+        self.calls += 1
+        return self.response
+
+
+def _pain_db(tmp_path):
+    db = Storage(str(tmp_path / "p.db"))
+    rows = [_review(f"px{i}", f"Price does not refresh after the update, I have to reload the screen {i} times.", 1)
+            for i in range(5)]
+    rows += [_review(f"sx{i}", "Support never replies to my withdrawal ticket, it has been a week now.", 2)
+             for i in range(3)]
+    rows += [_review("gx", "Worst app ever, totally useless and a waste of time for everyone.", 1)]
+    for r in rows:
+        db.upsert_review(r)
+    themes = [ThemeRecord("a", "run", "Trading Features", 4, [f"px{i}" for i in range(4)]),
+              ThemeRecord("b", "run", "Customer Support", 4, ["px4"] + [f"sx{i}" for i in range(3)]),
+              ThemeRecord("c", "run", "Overall Satisfaction", 1, ["gx"])]
+    return db, themes
+
+
+def test_pain_points_are_counted_from_reviews(tmp_path):
+    db, themes = _pain_db(tmp_path)
+    pool = complaint_pool(themes, db, "2026-W49", exclude=["Overall Satisfaction"])
+    assert all(theme != "Overall Satisfaction" for _, theme in pool) and len(pool) == 8
+    ids = {r.review_id: i for i, (r, _) in enumerate(pool)}
+    price = [ids[f"px{i}"] for i in range(5)]
+    support = [ids[f"sx{i}"] for i in range(3)]
+    fake = _FakeGroq(PainPointsResponse(pain_points=[
+        PainPointGroup(problem="Support never answers tickets", review_indices=support + [price[0]]),
+        PainPointGroup(problem="Price stops refreshing after update.", review_indices=price + [price[1], 99]),
+        PainPointGroup(problem="Too small", review_indices=[support[0]]),
+    ]))
+    pains = find_pain_points(pool, fake)
+    # Largest first; a review counts once (price[0] went to the first group); bad indices dropped
+    assert [p.problem for p in pains] == ["Support never answers tickets", "Price stops refreshing after update"]
+    assert len(pains[0].review_ids) == 4 and len(pains[1].review_ids) == 4
+    assert pains[1].theme == "Trading Features"  # majority theme of its reviews (3 of 4)
+    assert pains[0].quote and validate_quote_substring(pains[0].quote, [r.text for r, _ in pool])
+
+
+def test_pain_points_fall_back_quietly(tmp_path):
+    db, themes = _pain_db(tmp_path)
+    pool = complaint_pool(themes, db, "2026-W49", exclude=["Overall Satisfaction"])
+    assert find_pain_points(pool, _FakeGroq(object())) == []
+    assert find_pain_points(pool[:2], _FakeGroq(None)) == []
+
+
+def test_mood_is_usual_unless_beyond_chance():
+    from app_review_insights.summarize.select import WeekMood
+    assert WeekMood(175, 3.3, 75, 100, None, 0.41, 12).status == "usual"     # 43% vs 41%
+    assert WeekMood(175, 3.0, 95, 80, None, 0.41, 12).status == "above"      # 54% vs 41%
+    assert WeekMood(175, 3.0, 95, 80, None, 0.41, 2).status == "no_baseline"
+
+
+def test_clip_ends_at_a_clause():
+    from app_review_insights.summarize.generate import _clip
+    t = "Users like the simple interface, clear investment details and having stocks, funds and gold in one app."
+    assert _clip(t, 12) == "Users like the simple interface, clear investment details and having stocks."
+    assert _clip("short one", 12) == "short one"

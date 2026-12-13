@@ -12,9 +12,12 @@ def test_config_validation(monkeypatch):
     with pytest.raises(ValidationError, match="app_id"):
         Settings(_env_file=None, groq_api_key="test", recipient_email="test@test.com", mcp_api_key="test")
         
-    # Should fail if groq_api_key is missing
+    # Groq needs its key; Claude (the default) finds credentials itself
     with pytest.raises(ValidationError, match="groq_api_key"):
-        Settings(_env_file=None, app_id="test", recipient_email="test@test.com", mcp_api_key="test")
+        Settings(_env_file=None, app_id="test", recipient_email="test@test.com", mcp_api_key="test",
+                 llm_provider="groq")
+    assert Settings(_env_file=None, app_id="test", recipient_email="test@test.com",
+                    mcp_api_key="test").llm_provider == "anthropic"
         
     # Should fail if recipient_email is missing
     with pytest.raises(ValidationError, match="recipient_email"):

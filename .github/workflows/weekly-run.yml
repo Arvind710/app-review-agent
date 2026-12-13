@@ -75,6 +75,7 @@ jobs:
       - name: Run pipeline
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           MCP_API_KEY: ${{ secrets.MCP_API_KEY }}
           DOCS_MCP_ENDPOINT: http://127.0.0.1:8000
           GMAIL_MCP_ENDPOINT: http://127.0.0.1:8000

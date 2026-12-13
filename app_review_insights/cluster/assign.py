@@ -14,8 +14,10 @@ from app_review_insights.cluster.reconcile import propose_label, classify_review
 logger = logging.getLogger(__name__)
 
 class ClusterAssigner:
-    def __init__(self, config: Settings, taxonomy_manager: TaxonomyManager, groq_client=None):
+    def __init__(self, config: Settings, taxonomy_manager: TaxonomyManager, groq_client=None, label_store=None):
         self.config = config
+        # Storage with get_review_labels/save_review_labels: reuse earlier LLM labels
+        self.label_store = label_store
         self.taxonomy_manager = taxonomy_manager
         self.embedder = get_embedder()
         self.groq_client = groq_client
@@ -85,11 +87,25 @@ class ClusterAssigner:
         # burns LLM budget proposing labels for content-free text.
         llm_unthemed: List[int] = []
         if unmatched and self.groq_client:
-            classified = classify_reviews(
-                {idx: texts[idx] for idx in unmatched},
-                taxonomy + [UNTHEMED_LABEL],
+            allowed = taxonomy + [UNTHEMED_LABEL]
+            # Reviews the LLM labelled in an earlier run keep that label (if it is
+            # still an allowed theme); only new ones cost tokens.
+            model = getattr(self.groq_client, "model", "")
+            cached = (self.label_store.get_review_labels([review_ids[i] for i in unmatched], model)
+                      if self.label_store else {})
+            classified = {idx: cached[review_ids[idx]] for idx in unmatched
+                          if cached.get(review_ids[idx]) in allowed}
+            def _save(batch):
+                if self.label_store and batch:
+                    self.label_store.save_review_labels({review_ids[i]: lab for i, lab in batch.items()}, model)
+            fresh = classify_reviews(
+                {idx: texts[idx] for idx in unmatched if idx not in classified},
+                allowed,
                 self.groq_client,
+                on_batch=_save,
             )
+            classified.update(fresh)
+            logger.info("LLM labels: %d reused, %d new", len(classified) - len(fresh), len(fresh))
             still_unmatched = []
             for idx in unmatched:
                 label = classified.get(idx)

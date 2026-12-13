@@ -1,0 +1,15 @@
+# Notion-like light theme. The CSS in dashboard/ui.py handles the rest.
+[theme]
+base = "light"
+primaryColor = "#2383E2"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F7F7F5"
+textColor = "#37352F"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
+showSidebarNavigation = true
+
+[browser]
+gatherUsageStats = false

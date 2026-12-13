@@ -64,3 +64,12 @@ def load_config(config_path: str = "config.yaml") -> DashboardConfig:
         if os.path.exists(snapshot):
             cfg.db_path = os.path.abspath(snapshot)
     return cfg
+
+
+# Public links shown in the app. The pulse Doc is view-only for anyone with the
+# link; nothing here grants write access to anything.
+PUBLIC_LINKS = {
+    "pulse_doc": "https://docs.google.com/document/d/19_GAxeHcMSgWSvopYUb6wqC1Ni5jALdL_s3N5rPJSQo/edit",
+    "github": "https://github.com/Arvind710/app-review-agent",
+    "mcp_server": "https://github.com/Arvind710/google-workspace-mcp-server",
+}
