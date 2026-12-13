@@ -270,6 +270,7 @@ class Storage:
         INSERT INTO artifacts (artifact_id, run_id, artifact_type, content)
         VALUES (?, ?, ?, ?)
         ON CONFLICT(artifact_id) DO UPDATE SET
+            run_id=excluded.run_id,
             content=excluded.content,
             artifact_type=excluded.artifact_type
         """

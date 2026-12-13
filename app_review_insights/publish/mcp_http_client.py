@@ -55,6 +55,19 @@ class McpHttpDocsClient:
         result_text = self.client._call_tool("google_docs_insert_top", {"document_id": document_id, "content": content, "format": "markdown"})
         return result_text.strip()
 
+    def replace_section(self, document_id: str, heading: str, content: str) -> str:
+        logger.info(f"Calling MCP to replace section {heading!r} in doc: {document_id}")
+        try:
+            result_text = self.client._call_tool("google_docs_replace_section", {
+                "document_id": document_id, "heading": heading, "content": content, "format": "markdown"})
+        except Exception as e:
+            if "Section not found" in str(e):
+                raise LookupError(str(e)) from e
+            raise
+        if "Section not found" in result_text:
+            raise LookupError(result_text)
+        return result_text.strip()
+
 
 class McpHttpGmailClient:
     def __init__(self, endpoint: str, api_key: str):

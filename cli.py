@@ -29,6 +29,9 @@ class DummyDocsClient(DocsClient):
     def append_doc(self, document_id: str, content: str) -> str:
         logger.warning(f"[DUMMY] append_doc: {document_id}")
         return document_id
+    def replace_section(self, document_id: str, heading: str, content: str) -> str:
+        logger.warning(f"[DUMMY] replace_section: {heading}")
+        return document_id
 
 class DummyGmailClient(GmailClient):
     def create_draft(self, subject: str, body: str, to: str) -> str:

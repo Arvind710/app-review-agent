@@ -20,6 +20,12 @@ class FakeDocsClient(DocsClient):
         self.appends.append((document_id, content))
         return document_id
 
+    def replace_section(self, document_id: str, heading: str, content: str) -> str:
+        if not any(c.startswith(f"# {heading}") for _, c in self.appends):
+            raise LookupError(f"Section not found: {heading}")
+        self.replaced = getattr(self, "replaced", []) + [(heading, content)]
+        return document_id
+
 @pytest.fixture
 def storage():
     db_path = "test_publish_docs.db"
@@ -96,3 +102,23 @@ def test_no_google_rest():
     assert "googleapiclient" not in content, "Should not use Google REST API"
     assert "requests" not in content, "Should not use raw requests to Google"
     assert "oauth" not in content.lower(), "Should not handle OAuth directly"
+
+
+def test_rerun_of_a_week_replaces_its_entry(fake_client, idempotency_manager, sample_note):
+    """A later run of the same week updates that week's entry, never adds a second."""
+    publisher = DocsPublisher(fake_client, idempotency_manager, google_doc_id=DOC_ID)
+    publisher.publish(sample_note, "# Weekly Note\nold")
+    rerun = sample_note.model_copy(update={"run_id": "run_456"})
+    publisher.publish(rerun, "# Weekly Note\nnew")
+    assert len(fake_client.appends) == 1
+    assert fake_client.replaced == [("Weekly Note", "# Weekly Note\nnew\n\n---\n")]
+    # The re-run now owns the entry: retrying it is a no-op
+    publisher.publish(rerun, "# Weekly Note\nnew")
+    assert len(fake_client.replaced) == 1
+
+
+def test_rerun_adds_entry_if_it_was_removed(fake_client, idempotency_manager, sample_note):
+    publisher = DocsPublisher(fake_client, idempotency_manager, google_doc_id=DOC_ID)
+    publisher.publish(sample_note, "# Something else")
+    publisher.publish(sample_note.model_copy(update={"run_id": "run_456"}), "# Weekly Note\nnew")
+    assert len(fake_client.appends) == 2
