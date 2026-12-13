@@ -2,6 +2,8 @@
 
 App Review Analyst Agent is a tool that automates the collection, filtering, clustering, and summarization of app reviews from the Apple App Store and Google Play Store into a concise weekly pulse. It uses an LLM (Groq) to draft a summary and actions, and publishes the result to a Google Doc and Gmail draft via MCP servers.
 
+**Label quality:** on hand-checked reviews, themes are right 79% of the time and pain-point groupings 95%. See [docs/eval.md](docs/eval.md) for the method, the per-theme scores and where it goes wrong.
+
 ## Prerequisites
 
 1. **Python 3.12+** and [uv](https://github.com/astral-sh/uv) (or another dependency manager).
