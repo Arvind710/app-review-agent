@@ -203,11 +203,15 @@ NON_TOPIC_LABELS = {"Overall Satisfaction"}
 
 
 def theme_palette(db: ReadOnlyDB) -> Dict[str, str]:
-    """One colour per theme for the whole dashboard: assigned over every theme label
-    in the data, so a theme is the same colour on every chart and every filter."""
+    """One colour per theme for the whole dashboard, so a theme is the same colour
+    on every chart and every filter. Only the themes the current pulses use get a
+    colour (names left over from old runs would push two themes onto one colour);
+    anything else is grey."""
+    from collections import defaultdict
     from dashboard.ui import theme_colors
-    labels = [r["label"] for r in db.query("SELECT DISTINCT label FROM themes")]
-    return theme_colors([x for x in labels if x not in UNTHEMED_LABELS])
+    labels = [r["label"] for r in db.query("SELECT DISTINCT label FROM v_theme_week")]
+    colors = theme_colors([x for x in labels if x not in UNTHEMED_LABELS | NON_TOPIC_LABELS])
+    return defaultdict(lambda: "#A5A39E", colors)
 
 
 def top_themes_by_week(db: ReadOnlyDB, weeks: List[str], k: int = 3) -> Dict[str, List[dict]]:

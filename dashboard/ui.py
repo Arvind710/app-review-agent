@@ -184,8 +184,9 @@ def status_pill(status: str) -> str:
 
 def theme_colors(themes) -> dict:
     """A stable colour per theme name: alphabetical order, so a theme never
-    changes colour when filters change which themes are shown."""
-    return {t: SERIES[i % len(SERIES)] for i, t in enumerate(sorted(set(themes)))}
+    changes colour when filters change which themes are shown. Never cycled:
+    past the palette's length, themes are grey."""
+    return {t: SERIES[i] if i < len(SERIES) else "#A5A39E" for i, t in enumerate(sorted(set(themes)))}
 
 
 def style_fig(fig, height: int = 280, y_title: str = "", percent: bool = False):

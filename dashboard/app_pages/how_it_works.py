@@ -1,12 +1,9 @@
-"""How it works: what this is, how a weekly run happens, and whether the runs are healthy."""
+"""How it works: what this is, how a weekly run happens, and the recent runs."""
 import pandas as pd
 import streamlit as st
 
 from dashboard.config import PUBLIC_LINKS
-from dashboard.contracts import DataContracts
 from dashboard.db import ReadOnlyDB
-from dashboard.guards import GuardState
-from dashboard.metrics import Metrics
 from dashboard.pulse_data import week_range_label
 
 FILTER_REASONS = {
@@ -65,37 +62,3 @@ def render(db: ReadOnlyDB, iso_week: str):
             } for r in runs]),
             hide_index=True, width="stretch",
         )
-
-    with st.expander(f"Pipeline health for {week_range_label(iso_week)}"):
-        _health(db, iso_week)
-
-
-def _health(db: ReadOnlyDB, iso_week: str):
-    metrics = Metrics(db)
-    st.markdown("**Data checks**")
-    checks = DataContracts(db).run_all_checks(iso_week)
-    st.markdown("  \n".join(
-        f"{':green[:material/check_circle:]' if ok else ':red[:material/cancel:]'} {name.replace('_', ' ').capitalize()}"
-        for name, ok in checks.items()))
-
-    st.markdown("**Reviews filtered out, and why**")
-    m20 = metrics.m20_filter_audit(iso_week)
-    if m20.state == GuardState.OK and m20.value:
-        df = pd.DataFrame(m20.value)
-        if "reason" in df.columns:
-            df["reason"] = df["reason"].map(lambda r: FILTER_REASONS.get(r, r))
-        st.dataframe(df, hide_index=True, width="stretch")
-        if m20.why == "all-time":
-            st.caption("Totals across all weeks: older runs didn't record which week a filtered review belonged to.")
-    else:
-        st.caption("No filter records.")
-
-    st.markdown("**LLM usage**")
-    m22 = metrics.m22_groq_gauges(iso_week)
-    if m22.state == GuardState.OK:
-        # Claude Sonnet 5.5: $2 in / $10 out per million tokens; these calls are ~85% input
-        cost = m22.value["tokens"] / 1e6 * 3.2
-        st.write(f"{m22.value['tokens']:,} tokens over {m22.value['requests']:,} requests, "
-                 f"about ${cost:.2f} at Claude Sonnet 5.5 prices.")
-    else:
-        st.caption("No usage recorded.")

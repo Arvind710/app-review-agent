@@ -7,7 +7,7 @@ import html
 
 from dashboard import nav
 from dashboard.db import ReadOnlyDB
-from dashboard.insights import findings
+from dashboard.insights import findings, themes_worth_charting
 from dashboard.pulse_data import (
     compare_with_previous, complaint_level, coverage_by_week, insight_frames, pulse_note, theme_complaints_by_week,
     theme_palette, top_themes_by_week, usual_complaint_share, version_reports, version_theme_mix, version_weekly,
@@ -78,11 +78,11 @@ def render(db: ReadOnlyDB, iso_week: str):
     # 3. Themes over time
     st.markdown("## Themes over time")
     complete = set(df.loc[df["complete"], "iso_week"]) & set(week_options(db))
-    tab_top, tab_lines = st.tabs(["Top 3 each week", "Compare themes"])
-    with tab_top:
-        _top3_table(db, sorted((w for w in complete), reverse=True))
+    tab_lines, tab_top = st.tabs(["Compare themes", "Top 3 each week"])
     with tab_lines:
         _theme_lines(db, df, complete, iso_week)
+    with tab_top:
+        _top3_table(db, sorted((w for w in complete), reverse=True))
 
     # 4. Tested patterns across every comparable week
     _patterns(db, iso_week)
@@ -142,23 +142,48 @@ def _theme_lines(db: ReadOnlyDB, df, complete, iso_week):
     # anything else is a gap, never a zero.
     tw = tw[tw["iso_week"].isin(complete)]
     c1, c2 = st.columns([3, 1])
-    measure = c2.segmented_control("Count", ["Reviews", "Complaints"], default="Reviews", key="tr_measure")
+    measure = c2.segmented_control("Show", ["Complaints", "Reviews"], default="Complaints", key="tr_measure",
+                                   help="As a share of each week's reviews: weekly volume varies (from about 450 "
+                                        "to under 200), so raw counts would mostly show how busy a week was.") \
+        or "Complaints"
     col = "complaints" if measure == "Complaints" else "reviews"
-    recent = sorted(complete)[-4:]
-    ranking = tw[tw["iso_week"].isin(recent)].groupby("theme")[col].sum().sort_values(ascending=False)
-    all_themes = list(ranking.index) + sorted(set(tw["theme"]) - set(ranking.index))
-    picked = c1.multiselect("Themes", all_themes, default=all_themes[:4],
-                            help="Defaults to the four biggest themes in the last four complete weeks.")
+    shown_weeks = [w for w in df["iso_week"] if w in complete]
+    # Options in a fixed order (biggest overall first), so switching Reviews and
+    # Complaints never changes the widget and the picked themes stay picked
+    all_themes = list(tw.groupby("theme")["reviews"].sum().sort_values(ascending=False).index)
+    picks = _default_picks(tw, df, shown_weeks)
+    if "tr_themes" not in st.session_state or not set(st.session_state["tr_themes"]) <= set(all_themes):
+        st.session_state["tr_themes"] = [p.theme for p in picks] or all_themes[:3]
+    picked = c1.multiselect("Themes", all_themes, key="tr_themes",
+                            help="Starts with the themes whose complaints moved most visibly.")
     colors = theme_palette(db)
     shown = df["iso_week"].tolist()  # the same weeks as the charts above
+    total = df.set_index("iso_week")["reviews"]
     fig = go.Figure()
     for t in picked:
         series = tw[tw["theme"] == t].set_index("iso_week")[col]
-        y = [int(series.get(w, 0)) if w in complete else None for w in shown]
-        _line(fig, shown, y, t, colors[t], f"{t}: %{{y}} {col}<extra></extra>")
-    style_fig(fig, height=320, y_title=f"{measure} per week")
+        y = [series.get(w, 0) / total[w] if w in complete and total.get(w) else None for w in shown]
+        what = "of all reviews were complaints about it" if col == "complaints" else "of all reviews were about it"
+        _line(fig, shown, y, t, colors[t], f"{t}: %{{y:.1%}} {what}<extra></extra>")
+    style_fig(fig, height=320, percent=True,
+              y_title="Complaints, % of the week's reviews" if col == "complaints" else "% of the week's reviews")
     st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
-    st.caption("Each theme keeps the same colour on every chart. Hover a week to compare themes.")
+    why = [f"{p.theme} {p.why}" for p in picks if p.why != "is the biggest"]
+    lead = (f"Picked to show what moved in complaints since {week_short(shown_weeks[0])}: "
+            f"{'; '.join(why)}. " if why and shown_weeks else "")
+    st.caption(f"{lead}Each theme keeps the same colour on every chart. Hover a week to compare themes.")
+
+
+def _default_picks(tw: pd.DataFrame, df: pd.DataFrame, weeks: list):
+    """Themes whose complaint share diverged or spiked over the charted weeks."""
+    if not weeks:
+        return []
+    # On complaints per 100 reviews, the numbers the chart opens on, so the
+    # divergence or spike the pick is for is what the reader sees
+    total = df.set_index("iso_week")["reviews"]
+    t = tw[tw["iso_week"].isin(weeks)].pivot_table(index="iso_week", columns="theme", values="complaints",
+                                                   aggfunc="sum", fill_value=0).reindex(weeks, fill_value=0)
+    return themes_worth_charting(t.div(total.reindex(weeks), axis=0) * 100)
 
 
 def _releases(db: ReadOnlyDB, iso_week: str, complete: set):

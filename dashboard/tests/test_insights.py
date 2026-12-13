@@ -82,3 +82,15 @@ def test_complaint_rates_per_100_reviews():
     themes = pd.DataFrame({"review_id": ["a", "c", "d"], "label": ["Fees", "Fees", "Unthemed"]})
     rates = complaint_rates(reviews, themes, ["2026-W30", "2026-W31"])
     assert rates["Fees"].tolist() == [50.0, 50.0] and "Unthemed" not in rates
+
+
+def test_themes_worth_charting_picks_divergence_then_spike():
+    from dashboard.insights import themes_worth_charting
+    x = np.arange(len(WEEKS))
+    spiky = np.full(len(x), 5.0)
+    spiky[10] = 20
+    rates = pd.DataFrame({"Up": 3 + 0.5 * x, "Down": 15 - 0.5 * x, "Spiky": spiky,
+                          "Big flat": np.full(len(x), 12.0), "Tiny": np.full(len(x), 0.5)}, index=WEEKS)
+    picks = themes_worth_charting(rates)
+    assert [(p.theme, p.why) for p in picks] == [
+        ("Up", "rose the most"), ("Down", "fell the most"), ("Spiky", "had the sharpest spike")]

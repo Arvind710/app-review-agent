@@ -223,3 +223,48 @@ def findings(reviews: pd.DataFrame, themes: pd.DataFrame, weeks: List[str]) -> F
         directions=directions(rates) if len(rates) else [],
         together=move_together(rates) if len(rates) else [],
     )
+
+
+# --- 5. Which themes to chart by default -------------------------------------
+
+@dataclass
+class Pick:
+    theme: str
+    why: str      # "rose the most", "fell the most", "had the sharpest spike", "is the biggest"
+
+
+def themes_worth_charting(rates: pd.DataFrame, k: int = 3, min_level: float = 2.0) -> List[Pick]:
+    """The themes whose complaint lines tell a story a reader can see: the one
+    that rose most and the one that fell most (they diverge), and the one with
+    the sharpest one-week spike; topped up with the biggest themes. `rates` is
+    complaints (a count or per 100 reviews), one row per week."""
+    r = rates.dropna(how="all")
+    if r.empty:
+        return []
+    level = r.mean()
+    cand = [c for c in r.columns if c not in NOT_TOPICS and level.get(c, 0) >= min_level]
+    picks: List[Pick] = []
+
+    def add(theme, why):
+        if theme and theme not in [p.theme for p in picks] and len(picks) < k:
+            picks.append(Pick(theme, why))
+
+    if len(r) >= 6 and cand:
+        x = np.arange(len(r))
+        slopes = {c: np.polyfit(x, r[c].fillna(r[c].mean()).to_numpy(float), 1)[0] for c in cand}
+        up = max(slopes, key=slopes.get)
+        down = min(slopes, key=slopes.get)
+        if slopes[up] > 0:
+            add(up, "rose the most")
+        if slopes[down] < 0:
+            add(down, "fell the most")
+
+        def spike(c):
+            s = r[c].dropna()
+            spread = s.std() or 1.0
+            return (s.max() - s.median()) / spread
+
+        add(max(cand, key=spike), "had the sharpest spike")
+    for c in level[cand].sort_values(ascending=False).index if cand else []:
+        add(c, "is the biggest")
+    return picks
