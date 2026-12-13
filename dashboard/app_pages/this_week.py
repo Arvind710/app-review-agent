@@ -77,7 +77,7 @@ def render(db: ReadOnlyDB, iso_week: str):
     c1, c2, c3 = st.columns(3)
     c1.metric("Reviews analysed", f"{now.reviews:,}",
               delta=_delta(now.reviews, prev.reviews if prev else None, lambda d: f"{d:+,}"),
-              delta_color="off",
+              delta_color="off", delta_arrow="off",
               help="Reviews written this week that passed the filters (8+ words, no emoji-only or "
                    f"Hindi-script text). {vs}")
     c2.metric("Average rating", f"{now.avg_rating:.2f} ★" if now.avg_rating else "–",
@@ -86,7 +86,7 @@ def render(db: ReadOnlyDB, iso_week: str):
     usual = usual_complaint_share(db, iso_week)
     c3.metric("Complaints", f"{now.complaint_share:.0%}" if now.complaint_share is not None else "–",
               delta=(f"usually {usual:.0%}" if usual is not None else None),
-              delta_color="off",
+              delta_color="off", delta_arrow="off",
               help="Share of this week's reviews rated 1–3 stars; the rest (4–5 stars) is praise. "
                    "\"Usually\" is the share over the previous 12 weeks with full Play Store collection. "
                    "The pulse calls a week above or below usual only when the gap is bigger than chance "

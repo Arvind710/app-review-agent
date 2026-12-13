@@ -2,6 +2,7 @@
 import pandas as pd
 import streamlit as st
 
+from dashboard import nav
 from dashboard.config import PUBLIC_LINKS
 from dashboard.contracts import DataContracts
 from dashboard.db import ReadOnlyDB
@@ -19,15 +20,29 @@ FILTER_REASONS = {
 def render(db: ReadOnlyDB, iso_week: str):
     st.title("How it works")
     st.markdown(
-        "Every Monday an AI agent reads the past week's Groww reviews from the App Store and the Play Store, "
-        "groups them into themes, ranks the themes by complaints, and writes a one-page pulse with three "
-        "suggested actions. The pulse goes to a Google Doc and a Gmail draft through an MCP server, and this "
-        "dashboard updates for the deeper questions."
+        "**What users say about Groww, every week, in one page.** Every Monday an AI agent reads the past "
+        "week's App Store and Play Store reviews, groups them into themes, finds the top pain points and "
+        "writes a one-page pulse: what people talk about most, what they said, and three things to do next. "
+        "The pulse goes to a Google Doc and a Gmail draft through an MCP server; this dashboard is for the "
+        "deeper questions."
     )
+    st.markdown("**Start where your question is:**")
+    roles = [
+        ("Product", "What should we fix first?", "this_week", {}),
+        ("Support", "What are users saying and asking?", "reviews",
+         {"reviews_scope": "week", "reviews_kind": "All reviews"}),
+        ("Leadership", "Are we getting better or worse?", "trends", {}),
+    ]
+    for col, (who, question, page, state) in zip(st.columns(3), roles):
+        with col:
+            if st.button(f"**{who}** · {question}", key=f"start-{page}", width="stretch"):
+                nav.go(page, **state)
     c1, c2, c3 = st.columns(3)
     c1.link_button("Read the weekly pulse Doc", PUBLIC_LINKS["pulse_doc"], icon=":material/description:", width="stretch")
     c2.link_button("Agent on GitHub", PUBLIC_LINKS["github"], icon=":material/code:", width="stretch")
     c3.link_button("MCP server on GitHub", PUBLIC_LINKS["mcp_server"], icon=":material/dns:", width="stretch")
+    st.markdown('<p class="muted">Built by Arvind Chaudhary as a portfolio project, from public store reviews '
+                'only.</p>', unsafe_allow_html=True)
 
     st.markdown("## One weekly run")
     st.markdown(

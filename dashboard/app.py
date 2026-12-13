@@ -17,7 +17,7 @@ import streamlit as st
 
 from dashboard import nav
 from dashboard.app_pages import did_it_work, how_it_works, reviews, this_week, trends
-from dashboard.config import PUBLIC_LINKS, load_config
+from dashboard.config import load_config
 from dashboard.db import ReadOnlyDB
 from dashboard.pulse_data import coverage_by_week, default_week, week_options, week_range_label
 from dashboard.ui import inject_css
@@ -74,37 +74,6 @@ nav.PAGES.update({
     "did_it_work": _page(did_it_work, "Did it work?", ":material/task_alt:", "did-it-work"),
     "how_it_works": _page(how_it_works, "How it works", ":material/info:", "how-it-works"),
 })
-# Register pages before the intro, so its buttons can switch to them
 current_page = st.navigation(list(nav.PAGES.values()))
-
-# First visit: what this is, then a starting point for each kind of reader
-if not st.session_state.get("intro_dismissed"):
-    with st.container(key="callout-info-intro"):
-        st.markdown(
-            "**What users say about Groww, every week, in one page.** Every Monday an AI agent reads the "
-            "week's App Store and Play Store reviews, groups them into themes, and writes a pulse: "
-            "what people talk about most, what they said, and three things to do next."
-        )
-        st.markdown("**Start where your question is:**")
-        roles = [
-            ("Product", "What should we fix first?", "this_week", {}),
-            ("Support", "What are users saying and asking?", "reviews", {"reviews_scope": "week", "reviews_kind": "All reviews"}),
-            ("Leadership", "Are we getting better or worse?", "trends", {}),
-        ]
-        for col, (who, question, page, state) in zip(st.columns(3), roles):
-            with col:
-                if st.button(f"**{who}** · {question}", key=f"intro-{page}", width="stretch"):
-                    st.session_state["intro_dismissed"] = True
-                    nav.go(page, **state)
-        st.markdown(
-            f'<p class="muted">Built by Arvind Chaudhary as a portfolio project, from public store reviews only. '
-            f'<a href="{PUBLIC_LINKS["pulse_doc"]}" target="_blank">Read the weekly Doc</a> · '
-            f'<a href="{PUBLIC_LINKS["github"]}" target="_blank">How it\'s built</a></p>',
-            unsafe_allow_html=True,
-        )
-        if st.button("Got it, hide this", key="intro-ok", type="tertiary"):
-            st.session_state["intro_dismissed"] = True
-            st.rerun()
-
 
 current_page.run()
