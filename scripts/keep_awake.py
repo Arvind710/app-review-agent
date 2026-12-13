@@ -16,9 +16,9 @@ with sync_playwright() as p:
         print("App was asleep: wake-up requested.")
     except Exception:
         print("App is awake.")
-    # The app renders inside an iframe; wait for the home page heading to load
+    # The app renders inside the "streamlitApp" iframe (a status-page iframe sits beside it); wait for the home page heading to load
     try:
-        page.frame_locator("iframe").get_by_role("heading", name="This week").wait_for(timeout=180_000)
+        page.frame_locator("iframe[title=\"streamlitApp\"]").get_by_role("heading", name="This week", exact=True, level=1).wait_for(timeout=180_000)
         print("Home page loaded.")
     except Exception as e:
         print(f"Home page did not load in time: {e}")
