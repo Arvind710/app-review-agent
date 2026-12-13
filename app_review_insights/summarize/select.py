@@ -262,11 +262,24 @@ def _is_quotable(text: str) -> bool:
     return not (hinglish >= 2 and hinglish >= english)
 
 
-def _quote_score(text: str) -> Tuple[int, int, int]:
-    """Lower is better: quotable first, then 12-45 words, then closest to ~25 words."""
+def _clarity(text: str) -> int:
+    """0 = reads clearly, 1 = hard going. Clear complaints use ordinary English
+    function words ("the", "and", "my"...) and few bare numbers or text-speak; a
+    stakeholder should understand the quote without context."""
+    words = [w.lower() for w in _WORD.findall(text)]
+    if not words:
+        return 1
+    english = sum(w in _ENGLISH_COMMON for w in words) / len(words)
+    numbers = len(re.findall(r"\d+(?:\.\d+)?", text)) / max(len(text.split()), 1)
+    textspeak = sum(w in {"u", "ur", "pls", "plz", "r", "bcz", "coz", "sl", "tgt"} for w in words)
+    return 0 if english >= 0.25 and numbers < 0.1 and textspeak == 0 else 1
+
+
+def _quote_score(text: str) -> Tuple[int, int, int, int]:
+    """Lower is better: quotable first, then clear, then 12-45 words, then closest to ~25 words."""
     n = len(text.split())
     in_range = 0 if 12 <= n <= 45 else 1
-    return (0 if _is_quotable(text) else 1, in_range, abs(n - 25))
+    return (0 if _is_quotable(text) else 1, _clarity(text), in_range, abs(n - 25))
 
 
 def select_quotes(

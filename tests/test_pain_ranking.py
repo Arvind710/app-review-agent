@@ -189,3 +189,9 @@ def test_unsupported_rise_is_detected():
     assert claims_unsupported_rise("Trading complaints surged this week.", calm)
     assert not claims_unsupported_rise("Trading complaints stayed near their usual level.", calm)
     assert not claims_unsupported_rise("Support complaints spiked.", {"A": {"spike": True}})
+
+
+def test_clear_quote_beats_text_speak_with_numbers():
+    unclear = "Can u solve this part On option trading 0.25 on the target behind gap hit and also 0.25 sl hit after sl. set point"
+    clear = "The app takes so long to load the strike price chart that I miss my entry every single morning."
+    assert _quote_score(clear) < _quote_score(unclear)
