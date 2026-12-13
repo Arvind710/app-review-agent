@@ -415,11 +415,14 @@ _WORD = re.compile(r"[A-Za-z']+")
 
 def _is_quotable(text: str) -> bool:
     """False for text that would read badly in front of a stakeholder:
-    shouting (>40% capitals), a word repeated 3+ times in a row, or Hinglish."""
+    shouting (>40% capitals), a word repeated 3+ times in a row, Hinglish, or
+    mostly non-Latin script (the readers can't check what it says)."""
     words = _WORD.findall(text)
     if not words:
         return False
     letters = [c for c in text if c.isalpha()]
+    if letters and sum(not c.isascii() for c in letters) / len(letters) > 0.2:
+        return False
     if len(letters) >= 20 and sum(c.isupper() for c in letters) / len(letters) > 0.4:
         return False
     lower = [w.lower() for w in words]

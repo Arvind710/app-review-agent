@@ -236,14 +236,17 @@ def generate_weekly_note(
         return n
 
     note = assemble(llm_response)
-    words = note_word_count(note)
-    if words > max_words:
-        # Ask for a shorter draft first: the model shortens whole sentences well,
-        # where the deterministic trim below can only cut them off
-        logger.warning("Note is %d words (> %d); asking for a shorter draft once.", words, max_words)
+    # Over the limit: ask for a shorter draft, up to twice, each time with a
+    # tighter budget. The model shortens whole sentences well, where the
+    # deterministic trim below can only cut them off.
+    for attempt, margin in enumerate((10, 25), start=1):
+        words = note_word_count(note)
+        if words <= max_words:
+            break
+        logger.warning("Note is %d words (> %d); asking for a shorter draft (%d of 2).", words, max_words, attempt)
         own = sum(len(x.split()) for x in [note.note_prose, note.users_praise, note.users_ask,
                                              *[a.action for a in note.actions]])
-        budget = max(own - (words - max_words) - 10, 30)
+        budget = max(own - (words - max_words) - margin, 30)
         correction = (f"\n\nYour previous draft made the note {words} words; the limit is {max_words}. The numbers, "
                       f"quotes and pain points are fixed, so your own text (note_prose, the 3 actions, "
                       f"users_praise and users_ask together) must total at most {budget} words; it was {own}. "
@@ -256,6 +259,7 @@ def generate_weekly_note(
             raise
         except Exception as e:
             logger.warning("Shorter draft failed; trimming instead: %s", e)
+            break
     fit_to_length(note, max_words)  # last resort; a no-op when the draft fits
     for p, a in zip(note.pain_points, note.actions):
         p.action = a.action
@@ -278,18 +282,18 @@ def _clip(text: str, max_words: int) -> str:
 
 def fit_to_length(note: WeeklyNote, max_words: int = 250) -> WeeklyNote:
     """The brief: keep the note scannable, <= 250 words. Last resort after the
-    model's shorter draft: quotes first (an ellipsis inside a quote is normal and
-    the quote stays a verbatim prefix), then the LLM's own text, cut at clause
-    boundaries. Never the numbers."""
+    model's shorter draft: the LLM's own text first, cut at clause boundaries;
+    quotes only if that isn't enough, because a quote cut short loses the user's
+    point (quotes are already picked to fit whole). Never the numbers."""
     steps = [
-        lambda: setattr(note, "quotes", [_shorten_quote(q, 16) for q in note.quotes]),
         lambda: setattr(note, "users_ask", _clip(note.users_ask, 12)),
         lambda: setattr(note, "users_praise", _clip(note.users_praise, 12)),
-        lambda: setattr(note, "quotes", [_shorten_quote(q, 12) for q in note.quotes]),
         lambda: setattr(note, "note_prose", _clip(note.note_prose, 18)),
         lambda: [setattr(a, "action", _clip(a.action, 14)) for a in note.actions],
-        lambda: setattr(note, "quotes", [_shorten_quote(q, 10) for q in note.quotes]),
         lambda: setattr(note, "note_prose", _clip(note.note_prose, 12)),
+        lambda: [setattr(a, "action", _clip(a.action, 10)) for a in note.actions],
+        lambda: setattr(note, "quotes", [_shorten_quote(q, 14) for q in note.quotes]),
+        lambda: setattr(note, "quotes", [_shorten_quote(q, 10) for q in note.quotes]),
     ]
     if note_word_count(note) > max_words:
         logger.warning("Note is %d words (> %d); trimming.", note_word_count(note), max_words)

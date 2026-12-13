@@ -357,3 +357,30 @@ def test_praise_quote_is_whole_and_not_a_question(tmp_path):
     theme = ThemeRecord("t", "run", "Investment Experience", 3, [r.review_id for r in rows])
     assert select_quotes([theme], db, max_length=100) == [
         "Smooth app, easy to track my mutual funds and stocks in one simple place."]
+
+
+def test_fitter_shortens_llm_text_before_quotes():
+    from app_review_insights.summarize.generate import fit_to_length, note_word_count
+    from app_review_insights.summarize.models import WeeklyNote, GeneratedAction
+    quote = "The app freezes on the order screen every morning at market open and my orders go in late."
+    note = WeeklyNote(
+        title="App Review Pulse — 2026-W50", iso_week="2026-W50", top_themes=["A", "B", "C"],
+        theme_stats={k: {"total": 30, "complaints": 20, "praise": 10, "baseline": 15.0, "spike": False} for k in "ABC"},
+        quotes=[quote] * 3,
+        actions=[GeneratedAction(action="Fix the order screen, add retries, and tell users what happened " * 2,
+                                 theme_label=k) for k in "ABC"],
+        note_prose="Complaints are at their usual level, and the top pain point is a slow order screen " * 2,
+        low_signal=False, run_id="r", generated_at="2026-12-13T10:00:00+00:00",
+        mood={"total": 175, "avg_rating": 3.3, "complaints": 75, "praise": 80, "prev_complaint_share": 0.4},
+        biggest_pain="A", users_praise="Users like the simple interface and easy tracking of funds " * 2,
+        users_ask="Users ask how to add a family account and where charges are shown " * 2,
+    )
+    assert note_word_count(note) > 250
+    fit_to_length(note, 250)
+    assert note_word_count(note) <= 250
+    assert note.quotes == [quote] * 3   # whole: the LLM's own text gave way first
+
+
+def test_non_latin_script_is_not_quotable():
+    assert not _is_quotable("మొడ్డల app ఎందుకురా మాకు యాడ్స్ ఇస్తారు కట్ చేస్తే పోదు")
+    assert _is_quotable("The app freezes on the order screen every morning at market open.")
