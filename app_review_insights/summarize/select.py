@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Sequence, Tuple
 from app_review_insights.storage.db import Storage
 from app_review_insights.storage.models import ThemeRecord
@@ -68,11 +68,12 @@ def get_representative_snippets(top_themes: List[ThemeRecord], storage: Storage,
     return snippets
 
 
-# --- Pain-first selection -------------------------------------------------
-# The brief asks for the themes people talk about most. Counted by volume, that is
-# mostly praise ("Overall Satisfaction", "User Experience"), which gives a PM nothing
-# to act on. The pulse ranks by complaints instead: reviews rated 1-3 stars.
-# Recorded in docs/product-decisions.md.
+# --- Selection ---------------------------------------------------------------
+# The pulse's top 3 are the themes users talked about most this week (the brief's
+# definition), each with its praise and complaints, and the biggest complaint theme
+# and any spike are always included (rank_by_volume). rank_by_pain is the earlier
+# complaints-first rule, kept for comparison. Generic sentiment buckets ("Overall
+# Satisfaction") are never a top theme. Recorded in docs/product-decisions.md.
 
 RESIDUAL_LABELS = {"Unthemed", "Emergent Topic", "General Feedback"}
 
@@ -96,6 +97,7 @@ class ThemeStats:
     complaints: int   # the target week's 1-3 star reviews in this theme
     baseline: Optional[float] = None  # usual complaints per week, earlier weeks with data
     baseline_weeks: int = 0
+    praise: int = 0   # the target week's 4-5 star reviews in this theme
 
     @property
     def complaint_share(self) -> float:
@@ -121,6 +123,7 @@ class ThemeStats:
         return {
             "total": self.total,
             "complaints": self.complaints,
+            "praise": self.praise,
             "baseline": round(self.baseline, 1) if self.has_baseline else None,
             "baseline_weeks": self.baseline_weeks,
             "spike": self.is_spike,
@@ -148,22 +151,20 @@ def scope_to_week(theme: ThemeRecord, storage: Storage, iso_week: str) -> ThemeR
     return replace(theme, member_review_ids=ids, member_count=len(ids))
 
 
-def rank_by_pain(
+def theme_week_stats(
     themes: List[ThemeRecord],
     storage: Storage,
     exclude: Sequence[str] = (),
     complaint_max_rating: int = 3,
-    k: int = 3,
     iso_week: Optional[str] = None,
 ) -> List[Tuple[ThemeRecord, ThemeStats]]:
-    """Top-k themes by number of complaint reviews (ties: total volume, then label).
+    """Per-theme counts for the target week, each with its usual-week baseline.
 
     With `iso_week`, counts are that week's reviews only, and each theme gets a
     baseline: its average complaints per week over the earlier weeks of the
-    window that have any reviews. Without it, counts span the whole window.
-
-    Residual buckets and labels in `exclude` (sentiment-only buckets such as
-    "Overall Satisfaction", which name no product area) are never ranked.
+    window with complete collection. Without it, counts span the whole window.
+    Residual buckets and labels in `exclude` are left out; so are themes with no
+    reviews in the target week.
     """
     skip = RESIDUAL_LABELS | set(exclude)
     members = {t.theme_id: storage.get_reviews_by_ids(t.member_review_ids) for t in themes}
@@ -176,37 +177,180 @@ def rank_by_pain(
             if w and iso_week and w < iso_week and str(r.source).startswith("play_store"):
                 play_per_week[w] = play_per_week.get(w, 0) + 1
     earlier_weeks = sorted(w for w, n in play_per_week.items() if n >= MIN_PLAY_REVIEWS_PER_WEEK)
-    scored = []
+    out = []
     for theme in themes:
         if theme.label in skip:
             continue
         reviews = members[theme.theme_id]
         if iso_week:
-            this_week = [r for r in reviews if week_of(r) == iso_week]
-            if not this_week:
+            reviews_now = [r for r in reviews if week_of(r) == iso_week]
+            if not reviews_now:
                 continue
             before = sum(1 for r in reviews if week_of(r) in earlier_weeks
                          and _is_complaint(r.rating, complaint_max_rating))
-            stats = ThemeStats(
-                total=len(this_week),
-                complaints=sum(1 for r in this_week if _is_complaint(r.rating, complaint_max_rating)),
-                baseline=before / len(earlier_weeks) if earlier_weeks else None,
-                baseline_weeks=len(earlier_weeks),
-            )
+            baseline = before / len(earlier_weeks) if earlier_weeks else None
         else:
-            complaints = sum(1 for r in reviews if _is_complaint(r.rating, complaint_max_rating))
-            stats = ThemeStats(total=theme.member_count, complaints=complaints)
-        scored.append((theme, stats))
-    scored.sort(key=lambda ts: (-ts[1].complaints, -ts[1].total, ts[0].label))
-    top, rest = scored[:k], scored[k:]
-    # A spike outside the top k is the week's real news: it takes the last
-    # non-spike slot, so the pulse never buries an unusual rise.
-    for cand in (ts for ts in rest if ts[1].is_spike):
-        slots = [i for i, ts in enumerate(top) if not ts[1].is_spike]
+            reviews_now, baseline = reviews, None
+        out.append((theme, ThemeStats(
+            total=len(reviews_now),
+            complaints=sum(1 for r in reviews_now if _is_complaint(r.rating, complaint_max_rating)),
+            baseline=baseline,
+            baseline_weeks=len(earlier_weeks) if iso_week else 0,
+            praise=sum(1 for r in reviews_now if r.rating is not None and r.rating > complaint_max_rating),
+        )))
+    return out
+
+
+def _promote(top, rest, must):
+    """Put candidates from `rest` matching `must` into the top list, each replacing
+    the last slot that doesn't itself match `must`."""
+    for cand in (ts for ts in rest if must(ts)):
+        slots = [i for i, ts in enumerate(top) if not must(ts)]
         if not slots:
             break
         top[slots[-1]] = cand
     return top
+
+
+def rank_by_pain(
+    themes: List[ThemeRecord],
+    storage: Storage,
+    exclude: Sequence[str] = (),
+    complaint_max_rating: int = 3,
+    k: int = 3,
+    iso_week: Optional[str] = None,
+) -> List[Tuple[ThemeRecord, ThemeStats]]:
+    """Top-k themes by number of complaint reviews (ties: total volume, then label).
+    A spike outside the top k takes the last non-spike slot."""
+    scored = theme_week_stats(themes, storage, exclude, complaint_max_rating, iso_week)
+    scored.sort(key=lambda ts: (-ts[1].complaints, -ts[1].total, ts[0].label))
+    return _promote(scored[:k], scored[k:], lambda ts: ts[1].is_spike)
+
+
+def rank_by_volume(
+    themes: List[ThemeRecord],
+    storage: Storage,
+    exclude: Sequence[str] = (),
+    complaint_max_rating: int = 3,
+    k: int = 3,
+    iso_week: Optional[str] = None,
+) -> List[Tuple[ThemeRecord, ThemeStats]]:
+    """Top-k themes by what users talk about most: this week's reviews (ties:
+    complaints, then label). The brief's definition of top themes.
+
+    Two kinds of theme are always kept, because missing them would bury the
+    week's real news: the theme with the most complaints (the biggest pain), and
+    any spike. Each takes the lowest slot not already holding one of them.
+    Sentiment-only buckets such as "Overall Satisfaction" go in `exclude`: they
+    name no product area, so the pulse reports them as overall mood instead.
+    """
+    scored = theme_week_stats(themes, storage, exclude, complaint_max_rating, iso_week)
+    if not scored:
+        return []
+    biggest_pain = max(scored, key=lambda ts: (ts[1].complaints, ts[1].total, ts[0].label))[0].theme_id
+    scored.sort(key=lambda ts: (-ts[1].total, -ts[1].complaints, ts[0].label))
+    keep = lambda ts: ts[1].is_spike or (ts[0].theme_id == biggest_pain and ts[1].complaints > 0)  # noqa: E731
+    top = _promote(scored[:k], scored[k:], keep)
+    return sorted(top, key=lambda ts: (-ts[1].total, -ts[1].complaints, ts[0].label))
+
+
+def biggest_pain(ranked: List[Tuple[ThemeRecord, ThemeStats]]) -> Optional[str]:
+    """Label of the theme with the most complaints among `ranked`, if any has complaints."""
+    if not ranked:
+        return None
+    t, s = max(ranked, key=lambda ts: (ts[1].complaints, ts[1].total, ts[0].label))
+    return t.label if s.complaints else None
+
+
+@dataclass
+class WeekMood:
+    """How the whole week felt, across every review (themed or not)."""
+    total: int
+    avg_rating: Optional[float]
+    complaints: int
+    praise: int
+    prev_complaint_share: Optional[float] = None  # last week, if it had enough reviews
+
+    @property
+    def complaint_share(self) -> float:
+        return self.complaints / self.total if self.total else 0.0
+
+    @property
+    def praise_share(self) -> float:
+        return self.praise / self.total if self.total else 0.0
+
+    def as_dict(self) -> Dict[str, object]:
+        return {
+            "total": self.total,
+            "avg_rating": round(self.avg_rating, 2) if self.avg_rating is not None else None,
+            "complaints": self.complaints,
+            "praise": self.praise,
+            "prev_complaint_share": round(self.prev_complaint_share, 3) if self.prev_complaint_share is not None else None,
+        }
+
+
+def _previous_week(iso_week: str) -> str:
+    y, w = iso_week.split("-W")
+    monday = datetime.fromisocalendar(int(y), int(w), 1)
+    py, pw, _ = (monday - timedelta(days=7)).isocalendar()
+    return f"{py}-W{pw:02d}"
+
+
+def week_mood(
+    themes: List[ThemeRecord], storage: Storage, iso_week: str, complaint_max_rating: int = 3,
+) -> WeekMood:
+    """Mood of every review in `iso_week` and the share of complaints the week before."""
+    ids = sorted({i for t in themes for i in t.member_review_ids})
+    reviews = storage.get_reviews_by_ids(ids)
+    by_week: Dict[str, list] = {}
+    for r in reviews:
+        by_week.setdefault(week_of(r), []).append(r)
+
+    def counts(rs):
+        rated = [r.rating for r in rs if r.rating is not None]
+        return (len(rs), sum(rated) / len(rated) if rated else None,
+                sum(1 for x in rated if x <= complaint_max_rating), sum(1 for x in rated if x > complaint_max_rating))
+
+    total, avg, comp, praise = counts(by_week.get(iso_week, []))
+    prev = by_week.get(_previous_week(iso_week), [])
+    prev_share = None
+    if len(prev) >= MIN_PLAY_REVIEWS_PER_WEEK:
+        n, _, c, _ = counts(prev)
+        prev_share = c / n
+    return WeekMood(total, avg, comp, praise, prev_share)
+
+
+_QUESTION = re.compile(
+    r"\?|\b(how (?:do|can|to)|why (?:is|does|can|do)|where is|unable to (?:find|understand)|"
+    r"not able to (?:find|understand)|confus\w*|no option|is there (?:a|any) way)\b", re.I)
+
+
+def voice_snippets(
+    themes: List[ThemeRecord],
+    storage: Storage,
+    iso_week: str,
+    complaint_max_rating: int = 3,
+    per_kind: int = 5,
+    max_words: int = 30,
+) -> Dict[str, List[str]]:
+    """This week's clearest praise and clearest questions or confusion, for the
+    pulse's "What users are saying" lines (the Support audience)."""
+    ids = sorted({i for t in themes for i in t.member_review_ids})
+    reviews = [r for r in storage.get_reviews_by_ids(ids)
+               if week_of(r) == iso_week and r.text and r.text.strip() and "[REDACTED" not in r.text]
+
+    def best(rs):
+        rs = sorted(rs, key=lambda r: (_quote_score(r.text), r.review_id))[:per_kind]
+        out = []
+        for r in rs:
+            words = r.text.strip().split()
+            out.append(" ".join(words[:max_words]) + ("..." if len(words) > max_words else ""))
+        return out
+
+    praise = [r for r in reviews if r.rating is not None and r.rating > complaint_max_rating
+              and len(r.text.split()) >= 6]
+    questions = [r for r in reviews if _QUESTION.search(r.text)]
+    return {"praise": best(praise), "questions": best(questions)}
 
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
@@ -286,9 +430,10 @@ def select_quotes(
     top_themes: List[ThemeRecord],
     storage: Storage,
     complaint_max_rating: int = 3,
-    max_length: int = 220,
+    max_length: int = 140,
 ) -> List[str]:
-    """One verbatim quote per theme: a short, readable complaint when there is one.
+    """One verbatim quote per theme, in the theme's dominant mood: a praise quote
+    when most of its rated reviews are 4-5 stars, otherwise a complaint.
 
     Skips reviews with redaction markers (a quote reading "[REDACTED_NAME] ..."
     tells the reader nothing). Deterministic: ties broken by review_id.
@@ -302,7 +447,8 @@ def select_quotes(
         if not reviews:
             continue
         complaints = [r for r in reviews if _is_complaint(r.rating, complaint_max_rating)]
-        pool = complaints or reviews
+        praise = [r for r in reviews if r.rating is not None and r.rating > complaint_max_rating]
+        pool = (praise if len(praise) > len(complaints) else complaints) or reviews
         best = min(pool, key=lambda r: (_quote_score(r.text), r.review_id))
         quotes.append(_readable_excerpt(best.text, max_length))
     return quotes
