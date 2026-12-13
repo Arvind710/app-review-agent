@@ -452,3 +452,16 @@ def test_whats_new_uses_the_judge_when_given():
     assert whats_new(calm, pains, prev, judge=lambda *_: -1).kind == "persistent"
     # A failed check (None) falls back to the word-and-theme rule
     assert whats_new(calm, pains, prev, judge=lambda *_: None).subject == "Withdrawals failing or stuck"
+
+
+def test_previous_headlines_reads_the_line_after_the_numbers(tmp_path):
+    from app_review_insights.storage.models import ArtifactRecord
+    from app_review_insights.summarize.select import previous_headlines
+    db = Storage(str(tmp_path / "h.db"))
+    db.get_or_create_run("a", "2026-W48")
+    with db._get_connection() as conn:
+        conn.execute("UPDATE runs SET stage = 'done', status = 'completed' WHERE run_id = 'a'")
+    md = ("# App Review Pulse — 2026-W48\nlink\n\n## This week\n**200 reviews · 3.4★**\n"
+          "A normal week. Payments complaints spiked: withdrawals stuck.\n")
+    db.save_artifact(ArtifactRecord(artifact_id="note_a", run_id="a", artifact_type="markdown_note", content=md))
+    assert previous_headlines(db, "2026-W49") == ["A normal week. Payments complaints spiked: withdrawals stuck."]

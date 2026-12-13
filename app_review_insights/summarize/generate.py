@@ -13,7 +13,7 @@ from .models import LLMNoteResponse, NewProblemResponse, WeeklyNote, GeneratedAc
 from .select import (
     rank_by_volume, select_quotes, complaint_snippets, scope_to_week,
     biggest_pain, week_mood, voice_snippets, complaint_pool, pain_quote,
-    previous_pain_points, whats_new,
+    previous_headlines, previous_pain_points, whats_new,
 )
 from .note_prompt import (
     SYSTEM_PROMPT, USER_PROMPT_TEMPLATE, PAIN_SYSTEM_PROMPT, PAIN_USER_PROMPT_TEMPLATE,
@@ -219,7 +219,8 @@ def generate_weekly_note(
                            "per pain point, in this order, each naming the fix for that problem; tag each with the "
                            "pain point's theme:\n" + pains_context)
     new = whats_new(stats, pains, previous_pain_points(storage, iso_week),
-                    judge=lambda now, recent: judge_new_problem(now, recent, groq_client))
+                    judge=lambda now, recent: judge_new_problem(now, recent, groq_client),
+                    headlines=previous_headlines(storage, iso_week))
     mood["whats_new"] = new.kind
     user_prompt = USER_PROMPT_TEMPLATE.format(
         mood_context=_mood_phrase(mood),

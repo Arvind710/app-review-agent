@@ -583,6 +583,30 @@ def previous_pain_points(storage: Storage, iso_week: str, weeks: int = 8) -> Dic
     return out
 
 
+def previous_headlines(storage: Storage, iso_week: str, weeks: int = 4) -> List[str]:
+    """The headline sentence of each earlier week's newest completed pulse, so a
+    problem a past headline already led with (e.g. as a spike) isn't called new."""
+    with storage._get_connection() as conn:
+        rows = conn.execute(
+            """SELECT r.iso_week, a.content FROM runs r JOIN artifacts a ON a.run_id = r.run_id
+               WHERE a.artifact_type = 'markdown_note' AND r.status = 'completed' AND r.stage = 'done'
+                 AND r.iso_week < ? ORDER BY r.iso_week DESC, r.timestamp DESC""", (iso_week,)).fetchall()
+    seen, out = set(), []
+    for w, md in rows:
+        if w in seen:
+            continue
+        seen.add(w)
+        lines = (md or "").splitlines()
+        # The headline follows the bold numbers line under "## This week"
+        for i, line in enumerate(lines):
+            if line.startswith("**") and i + 1 < len(lines) and lines[i + 1].strip():
+                out.append(lines[i + 1].strip())
+                break
+        if len(seen) >= weeks:
+            break
+    return out
+
+
 @dataclass
 class WhatsNew:
     kind: str            # "spike" | "new_problem" | "persistent" | "nothing"
@@ -592,7 +616,7 @@ class WhatsNew:
 
 
 def whats_new(stats: Dict[str, dict], pains: list, previous: Dict[str, List[dict]],
-              recent_weeks: int = 4, judge=None) -> WhatsNew:
+              recent_weeks: int = 4, judge=None, headlines: Sequence[str] = ()) -> WhatsNew:
     """The one thing that is different about this week, decided by code:
     1. a theme whose complaints spiked beyond its usual week;
     2. else a pain point that wasn't one in the previous `recent_weeks` weeks;
@@ -610,7 +634,7 @@ def whats_new(stats: Dict[str, dict], pains: list, previous: Dict[str, List[dict
     recent_weeks_list = list(previous)[:recent_weeks]
     recent = [p for w in recent_weeks_list for p in previous[w]]
     if judge is not None and previous and pains:
-        idx = judge([p.problem for p in pains], [q.get("problem", "") for q in recent])
+        idx = judge([p.problem for p in pains], [q.get("problem", "") for q in recent] + list(headlines))
         if idx is not None and 0 <= idx < len(pains):
             p = pains[idx]
             return WhatsNew("new_problem", p.problem, f"{len(p.review_ids)} reviews, theme {p.theme}")

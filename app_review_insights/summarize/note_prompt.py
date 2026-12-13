@@ -67,7 +67,7 @@ even in different words (e.g. "Withdrawals stuck for days" and "Money withheld o
 "Exit orders fail" and "Brokerage too high" are different). Return the index of the first of this week's problems
 that is genuinely new, or -1 if every one was already reported."""
 
-NEW_PROBLEM_USER_PROMPT_TEMPLATE = """Problems reported in the previous four weeks:
+NEW_PROBLEM_USER_PROMPT_TEMPLATE = """Problems and headlines reported in the previous four weeks:
 {recent}
 
 This week's problems (index: problem):
