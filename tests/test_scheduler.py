@@ -13,17 +13,24 @@ def test_github_actions_workflow_valid():
     with open(workflow_path, "r") as f:
         content = yaml.safe_load(f)
 
-    assert content["name"] == "Weekly App Review Pipeline"
+    assert content["name"] == "Weekly App Review Pulse"
     assert "schedule" in content["on"]
     assert "workflow_dispatch" in content["on"]
 
     cron_expr = content["on"]["schedule"][0]["cron"]
     assert cron_expr == "0 6 * * 1", f"Expected weekly cron on Monday 06:00, got {cron_expr}"
 
-    # Check secrets injection
     steps = content["jobs"]["run-pipeline"]["steps"]
-    env_step = next(step for step in steps if step.get("name") == "Write .env from secrets")
-    assert "${{ secrets.GROQ_API_KEY }}" in env_step["run"]
+
+    # Dependencies come from uv.lock. An unpinned install pulled MCP SDK 2.x and
+    # broke every weekly run from 2026-07 to 2026-12.
+    install = next(step for step in steps if step.get("name") == "Install dependencies")
+    assert "--frozen" in install["run"]
+
+    # Secrets are injected as step env, never written to disk
+    run_step = next(step for step in steps if step.get("name") == "Run pipeline")
+    assert run_step["env"]["GROQ_API_KEY"] == "${{ secrets.GROQ_API_KEY }}"
+    assert run_step["env"]["MCP_API_KEY"] == "${{ secrets.MCP_API_KEY }}"
 
 def test_docs_client_calls_insert_tool():
     """McpHttpDocsClient.append_doc invokes the docs insert tool with the right args."""

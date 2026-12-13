@@ -138,7 +138,12 @@ class Pipeline:
                     if meta_art and "play_failed=True" in meta_art.content:
                         play_failed = True
                     
-                    note = generate_weekly_note(run_id, iso_week, themes, self.storage, self.groq_client, low_signal=is_low_signal)
+                    note = generate_weekly_note(
+                        run_id, iso_week, themes, self.storage, self.groq_client,
+                        low_signal=is_low_signal,
+                        complaint_max_rating=self.config.complaint_max_rating,
+                        non_actionable_themes=self.config.non_actionable_themes,
+                    )
                     
                     # Annotate note if play failed
                     if play_failed:

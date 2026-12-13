@@ -1,4 +1,6 @@
-from typing import List, Dict
+import re
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Sequence, Tuple
 from app_review_insights.storage.db import Storage
 from app_review_insights.storage.models import ThemeRecord
 
@@ -63,3 +65,125 @@ def get_representative_snippets(top_themes: List[ThemeRecord], storage: Storage,
             theme_snippets.append(snippet)
         snippets[theme.label] = theme_snippets
     return snippets
+
+
+# --- Pain-first selection -------------------------------------------------
+# The brief asks for the themes people talk about most. Counted by volume, that is
+# mostly praise ("Overall Satisfaction", "User Experience"), which gives a PM nothing
+# to act on. The pulse ranks by complaints instead: reviews rated 1-3 stars.
+# Recorded in docs/product-decisions.md.
+
+RESIDUAL_LABELS = {"Unthemed", "Emergent Topic", "General Feedback"}
+
+
+@dataclass
+class ThemeStats:
+    total: int
+    complaints: int
+
+    @property
+    def complaint_share(self) -> float:
+        return self.complaints / self.total if self.total else 0.0
+
+
+def _is_complaint(rating: Optional[int], max_rating: int) -> bool:
+    return rating is not None and rating <= max_rating
+
+
+def rank_by_pain(
+    themes: List[ThemeRecord],
+    storage: Storage,
+    exclude: Sequence[str] = (),
+    complaint_max_rating: int = 3,
+    k: int = 3,
+) -> List[Tuple[ThemeRecord, ThemeStats]]:
+    """Top-k themes by number of complaint reviews (ties: total volume, then label).
+
+    Residual buckets and labels in `exclude` (sentiment-only buckets such as
+    "Overall Satisfaction", which name no product area) are never ranked.
+    """
+    skip = RESIDUAL_LABELS | set(exclude)
+    scored = []
+    for theme in themes:
+        if theme.label in skip:
+            continue
+        reviews = storage.get_reviews_by_ids(theme.member_review_ids)
+        complaints = sum(1 for r in reviews if _is_complaint(r.rating, complaint_max_rating))
+        stats = ThemeStats(total=theme.member_count, complaints=complaints)
+        scored.append((theme, stats))
+    scored.sort(key=lambda ts: (-ts[1].complaints, -ts[1].total, ts[0].label))
+    return scored[:k]
+
+
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+def _readable_excerpt(text: str, max_length: int) -> str:
+    """Whole leading sentences up to max_length; a verbatim prefix of `text`
+    (minus leading symbols), so it still passes validate_quote_substring."""
+    text = re.sub(r"^[^\w\"'(]+", "", text.strip())
+    if len(text) <= max_length:
+        return text
+    cut = 0
+    for m in _SENTENCE_END.finditer(text):
+        if m.start() > max_length:
+            break
+        cut = m.start()
+    if cut >= 40:
+        return text[:cut]
+    idx = text.rfind(" ", 0, max_length)
+    return text[: idx if idx > 0 else max_length] + "..."
+
+
+def _quote_score(text: str) -> Tuple[int, int]:
+    """Lower is better: prefer 12-45 words, then closest to ~25 words."""
+    n = len(text.split())
+    in_range = 0 if 12 <= n <= 45 else 1
+    return (in_range, abs(n - 25))
+
+
+def select_quotes(
+    top_themes: List[ThemeRecord],
+    storage: Storage,
+    complaint_max_rating: int = 3,
+    max_length: int = 220,
+) -> List[str]:
+    """One verbatim quote per theme: a short, readable complaint when there is one.
+
+    Skips reviews with redaction markers (a quote reading "[REDACTED_NAME] ..."
+    tells the reader nothing). Deterministic: ties broken by review_id.
+    """
+    quotes = []
+    for theme in top_themes:
+        reviews = [
+            r for r in storage.get_reviews_by_ids(theme.member_review_ids)
+            if r.text and r.text.strip() and "[REDACTED" not in r.text
+        ]
+        if not reviews:
+            continue
+        complaints = [r for r in reviews if _is_complaint(r.rating, complaint_max_rating)]
+        pool = complaints or reviews
+        best = min(pool, key=lambda r: (_quote_score(r.text), r.review_id))
+        quotes.append(_readable_excerpt(best.text, max_length))
+    return quotes
+
+
+def complaint_snippets(
+    top_themes: List[ThemeRecord],
+    storage: Storage,
+    complaint_max_rating: int = 3,
+    per_theme: int = 5,
+    max_words: int = 30,
+) -> Dict[str, List[str]]:
+    """Evidence for the LLM: the theme's most informative complaints, trimmed."""
+    out: Dict[str, List[str]] = {}
+    for theme in top_themes:
+        reviews = [r for r in storage.get_reviews_by_ids(theme.member_review_ids) if r.text and r.text.strip()]
+        complaints = [r for r in reviews if _is_complaint(r.rating, complaint_max_rating)] or reviews
+        complaints.sort(key=lambda r: (_quote_score(r.text), r.review_id))
+        snippets = []
+        for r in complaints[:per_theme]:
+            words = r.text.strip().split()
+            snippets.append(" ".join(words[:max_words]) + ("..." if len(words) > max_words else ""))
+        out[theme.label] = snippets
+    return out

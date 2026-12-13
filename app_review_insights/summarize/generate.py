@@ -1,12 +1,12 @@
 from datetime import datetime, timezone
-from typing import List
+from typing import List, Optional
 import logging
 
 from app_review_insights.storage.db import Storage
 from app_review_insights.storage.models import ThemeRecord
 from app_review_insights.llm.groq_client import GroqClient
 from .models import LLMNoteResponse, WeeklyNote, GeneratedAction
-from .select import rank_top_themes, extract_quotes, get_representative_snippets
+from .select import rank_by_pain, select_quotes, complaint_snippets
 from .note_prompt import SYSTEM_PROMPT, USER_PROMPT_TEMPLATE
 
 logger = logging.getLogger(__name__)
@@ -36,9 +36,17 @@ def generate_weekly_note(
     themes: List[ThemeRecord], 
     storage: Storage, 
     groq_client: GroqClient, 
-    low_signal: bool = False
+    low_signal: bool = False,
+    complaint_max_rating: int = 3,
+    non_actionable_themes: Optional[List[str]] = None,
 ) -> WeeklyNote:
-    top_themes = rank_top_themes(themes)
+    ranked = rank_by_pain(
+        themes, storage,
+        exclude=non_actionable_themes if non_actionable_themes is not None else ["Overall Satisfaction"],
+        complaint_max_rating=complaint_max_rating,
+    )
+    top_themes = [t for t, _ in ranked]
+    stats = {t.label: {"total": s.total, "complaints": s.complaints} for t, s in ranked}
     
     if not top_themes:
         return WeeklyNote(
@@ -53,17 +61,18 @@ def generate_weekly_note(
             generated_at=datetime.now(timezone.utc).isoformat()
         )
         
-    quotes = extract_quotes(top_themes, storage)
-    snippets = get_representative_snippets(top_themes, storage)
+    quotes = select_quotes(top_themes, storage, complaint_max_rating=complaint_max_rating)
+    snippets = complaint_snippets(top_themes, storage, complaint_max_rating=complaint_max_rating)
     
     top_labels = [t.label for t in top_themes]
     
     # Format context for prompt
     themes_context = ""
     for label in top_labels:
-        themes_context += f"- Theme: {label}\n"
+        s = stats[label]
+        themes_context += f"- Theme: {label} ({s['total']} reviews, {s['complaints']} rated 1-{complaint_max_rating} stars)\n"
         if snippets.get(label):
-            themes_context += "  Evidence:\n"
+            themes_context += "  Complaints:\n"
             for snip in snippets[label]:
                 themes_context += f"    * {snip}\n"
     
@@ -96,6 +105,7 @@ def generate_weekly_note(
         title=f"App Review Pulse — {iso_week}",
         iso_week=iso_week,
         top_themes=top_labels,
+        theme_stats=stats,
         quotes=quotes,
         actions=llm_response.actions,
         note_prose=llm_response.note_prose,

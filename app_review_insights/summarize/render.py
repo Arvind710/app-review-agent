@@ -22,7 +22,11 @@ def render_markdown(note: WeeklyNote) -> str:
     if note.top_themes:
         lines.append("## Top Themes")
         for theme in note.top_themes:
-            lines.append(f"- **{theme}**")
+            s = note.theme_stats.get(theme)
+            if s:
+                lines.append(f"- **{theme}**: {s['complaints']} complaints (1–3★) of {s['total']} reviews")
+            else:
+                lines.append(f"- **{theme}**")
         lines.append("")
         
     # Actions

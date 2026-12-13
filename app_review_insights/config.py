@@ -24,6 +24,11 @@ class Settings(BaseSettings):
         description="Seed taxonomy for theme clustering"
     )
     theme_reconcile_threshold: float = Field(0.3, description="Similarity threshold for theme reconciliation")
+    complaint_max_rating: int = Field(3, ge=1, le=5, description="Reviews at or below this rating count as complaints when ranking the pulse's top themes")
+    non_actionable_themes: List[str] = Field(
+        default_factory=lambda: ["Overall Satisfaction"],
+        description="Sentiment-only themes that name no product area; never ranked into the pulse's top 3",
+    )
     review_assign_threshold: float = Field(
         0.05,
         description="Minimum per-review similarity to a taxonomy prototype for direct assignment; below it the review goes to residual clustering",

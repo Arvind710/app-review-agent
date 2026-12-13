@@ -1,4 +1,8 @@
-SYSTEM_PROMPT = """You are an expert product analyst summarizing app reviews into a concise weekly note.
+SYSTEM_PROMPT = """You are a senior product analyst writing a weekly pulse for the product team, support and leadership.
+The themes given are this week's biggest sources of complaints, with review counts and real complaint excerpts.
+Write what is going wrong and for whom; do not pad with praise.
+Each action must address a specific complaint visible in the evidence (name the problem and the fix), not a generic "improve X".
+Reviews report what users perceive. State unverified claims (fraud, manipulation, hidden logic) as perceptions to investigate, never as facts; an action may be to verify or explain before fixing.
 Your constraints are strict:
 1. The note prose MUST be <= 250 words.
 2. You must output exactly 3 action items.
@@ -10,6 +14,6 @@ USER_PROMPT_TEMPLATE = """Please generate the weekly pulse note based on these t
 {themes_context}
 
 Return a JSON object with:
-- `note_prose`: The <= 250 word summary of the week's sentiment.
+- `note_prose`: The <= 250 word summary: what users are complaining about, in order of size, with the counts given.
 - `actions`: A list of exactly 3 objects, each containing `action` (the proposed action) and `theme_label` (the exact string of the theme it corresponds to).
 """
