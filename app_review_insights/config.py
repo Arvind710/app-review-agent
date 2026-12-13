@@ -1,6 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field
-from typing import Dict, Optional, List
+from pydantic import Field, model_validator
+from typing import Dict, Literal, Optional, List
 import yaml
 import os
 
@@ -78,9 +78,19 @@ class Settings(BaseSettings):
     )
     
     # LLM
-    groq_api_key: str = Field(..., description="Groq API key")
+    llm_provider: Literal["anthropic", "groq"] = Field("anthropic", description="Which LLM API every step uses")
+    anthropic_model_name: str = Field("claude-sonnet-5-5", description="Claude model")
+    anthropic_api_key: Optional[str] = Field(
+        None, description="Optional; without it the SDK uses ANTHROPIC_API_KEY or an `ant auth login` profile")
+    groq_api_key: Optional[str] = Field(None, description="Groq API key (needed when llm_provider is groq)")
     groq_model_name: str = Field("openai/gpt-oss-120b", description="Groq model name")
     
+    @model_validator(mode="after")
+    def _provider_key(self):
+        if self.llm_provider == "groq" and not self.groq_api_key:
+            raise ValueError("groq_api_key is required when llm_provider is groq")
+        return self
+
     # MCP
     mcp_api_key: str = Field(..., description="API Key to authenticate with the MCP Server")
     docs_mcp_endpoint: Optional[str] = None

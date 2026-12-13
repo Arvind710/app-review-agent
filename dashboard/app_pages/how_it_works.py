@@ -49,7 +49,7 @@ def render(db: ReadOnlyDB, iso_week: str):
         "1. **Collect**: fetch new reviews from both stores (a GitHub Action, Mondays 06:00 UTC).\n"
         "2. **Clean**: drop reviews under 8 words, emoji-only and Hindi-script text; remove names, account "
         "numbers and phone numbers before anything is stored or sent to the LLM.\n"
-        "3. **Group into themes**: keyword rules first; an LLM (Groq, `gpt-oss-120b`) labels what's left. "
+        "3. **Group into themes**: keyword rules first; an LLM (Claude Sonnet 5.5) labels what's left. "
         "Themes are fitted over 12 weeks so their names stay stable; each review is labelled by the LLM once and "
         "the label reused.\n"
         "4. **Rank**: this week's themes by how much users talked about them, with their praise and complaints. "
@@ -107,7 +107,9 @@ def _health(db: ReadOnlyDB, iso_week: str):
     st.markdown("**LLM usage**")
     m22 = metrics.m22_groq_gauges(iso_week)
     if m22.state == GuardState.OK:
+        # Claude Sonnet 5.5: $2 in / $10 out per million tokens; these calls are ~85% input
+        cost = m22.value["tokens"] / 1e6 * 3.2
         st.write(f"{m22.value['tokens']:,} tokens over {m22.value['requests']:,} requests, "
-                 "within the Groq free plan (200K tokens a day). Cost: ₹0.")
+                 f"about ${cost:.2f} at Claude Sonnet 5.5 prices.")
     else:
         st.caption("No usage recorded.")

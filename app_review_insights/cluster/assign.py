@@ -90,12 +90,14 @@ class ClusterAssigner:
             allowed = taxonomy + [UNTHEMED_LABEL]
             # Reviews the LLM labelled in an earlier run keep that label (if it is
             # still an allowed theme); only new ones cost tokens.
-            cached = self.label_store.get_review_labels([review_ids[i] for i in unmatched]) if self.label_store else {}
+            model = getattr(self.groq_client, "model", "")
+            cached = (self.label_store.get_review_labels([review_ids[i] for i in unmatched], model)
+                      if self.label_store else {})
             classified = {idx: cached[review_ids[idx]] for idx in unmatched
                           if cached.get(review_ids[idx]) in allowed}
             def _save(batch):
                 if self.label_store and batch:
-                    self.label_store.save_review_labels({review_ids[i]: lab for i, lab in batch.items()})
+                    self.label_store.save_review_labels({review_ids[i]: lab for i, lab in batch.items()}, model)
             fresh = classify_reviews(
                 {idx: texts[idx] for idx in unmatched if idx not in classified},
                 allowed,

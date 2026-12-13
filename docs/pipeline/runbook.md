@@ -18,16 +18,16 @@ This document outlines common operational scenarios and failure modes for the Ap
    ```
    *(e.g., `uv run app-review-insights retry 2026-W30`)*
 
-## 2. Groq Budget Exhausted Mid-Run
+## 2. LLM Budget Exhausted Mid-Run
 
-**Symptom:** The pipeline pauses at the `summarize` stage. Logs show `Groq budget exceeded during summarize. Deferring to next run.`
+**Symptom:** The pipeline pauses at the `cluster` or `summarize` stage. Logs show `Groq budget exceeded during cluster` (or `summarize`) `. Deferring to next run.` (The message keeps its old name; it applies to whichever LLM is configured.)
 
 **Root Cause:** The LLM budget guard has determined that the daily limit (Tokens Per Day or Requests Per Day) has been exhausted.
 
 **Resolution:**
-1. This is an expected and handled scenario. The pipeline explicitly marks the `summarize` stage as `deferred` rather than crashing.
-2. The pipeline will automatically pick up from the deferred stage upon the next scheduled run or manual trigger.
-3. If you want to force progress earlier, you must wait until the Groq limits reset, or switch to a paid API tier. Then, simply re-run the pipeline.
+1. This is an expected and handled scenario. The pipeline explicitly marks the stage as `deferred` rather than crashing.
+2. LLM labels already paid for are saved, so nothing is redone. The pipeline will automatically pick up from the deferred stage upon the next scheduled run or manual trigger.
+3. The day limit is a spending guard for Claude (`LLM_MAX_TPD`, default 2M tokens) and the plan limit for Groq. To go on sooner, raise it or wait for 00:00 UTC, then re-run the pipeline.
 
 ## 3. Play Export Missing
 

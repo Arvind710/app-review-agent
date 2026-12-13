@@ -29,7 +29,7 @@ class Storage:
         conn.row_factory = sqlite3.Row
         return conn
 
-    def get_review_labels(self, review_ids: List[str]) -> dict:
+    def get_review_labels(self, review_ids: List[str], model: str = "") -> dict:
         """Cached LLM theme labels for these reviews: {review_id: label}."""
         out = {}
         ids = list(review_ids)
@@ -37,20 +37,21 @@ class Storage:
             for i in range(0, len(ids), 500):
                 chunk = ids[i:i + 500]
                 rows = conn.execute(
-                    f"SELECT review_id, label FROM review_labels WHERE review_id IN ({','.join('?' * len(chunk))})",
-                    chunk,
+                    f"SELECT review_id, label FROM review_labels WHERE model = ? "
+                    f"AND review_id IN ({','.join('?' * len(chunk))})",
+                    [model, *chunk],
                 ).fetchall()
                 out.update({r["review_id"]: r["label"] for r in rows})
         return out
 
-    def save_review_labels(self, labels: dict):
+    def save_review_labels(self, labels: dict, model: str = ""):
         if not labels:
             return
         with self._get_connection() as conn:
             conn.executemany(
-                "INSERT INTO review_labels (review_id, label) VALUES (?, ?) "
-                "ON CONFLICT(review_id) DO UPDATE SET label = excluded.label",
-                list(labels.items()),
+                "INSERT INTO review_labels (review_id, model, label) VALUES (?, ?, ?) "
+                "ON CONFLICT(review_id, model) DO UPDATE SET label = excluded.label",
+                [(rid, model, lab) for rid, lab in labels.items()],
             )
 
     def upsert_review(self, review: ReviewRecord):

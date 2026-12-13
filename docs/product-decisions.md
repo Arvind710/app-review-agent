@@ -58,4 +58,6 @@ The weekly Action failed 23 times in a row (July to December). Two causes were s
 - The model comes from config (it had been hardcoded) and is now `openai/gpt-oss-120b`, with budget limits set to that model's free tier.
 - A CI workflow runs the full test suite on every push.
 
+**Later (2026-12-13): moved from Groq to Claude Sonnet 5.5.** Groq's free plan (8K tokens a minute, 200K a day) made the 27-week backfill take days, and its paid Developer tier was closed to new upgrades. Every LLM step now calls Claude Sonnet 5.5 (`llm_provider: anthropic`), with schema-constrained structured outputs, so malformed JSON can't happen. Groq stays available as `llm_provider: groq`. Each review's LLM label is cached per model, so switching models never mixes labels. Cost: about $1–3 for the backfill, then cents per week.
+
 **Lesson:** a scheduled job with no alerting fails silently. The dashboard's Pipeline health page makes a missed week visible.

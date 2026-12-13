@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from app_review_insights.config import load_config
 from app_review_insights.storage.db import Storage
-from app_review_insights.llm.groq_client import GroqClient
+from app_review_insights.llm.factory import make_llm_client
 from app_review_insights.publish.docs_mcp import DocsClient
 from app_review_insights.publish.gmail_mcp import GmailClient
 from app_review_insights.publish.mcp_http_client import McpHttpDocsClient, McpHttpGmailClient
@@ -46,15 +46,7 @@ def run(
         
     storage = Storage()
     
-    from app_review_insights.llm.budget import TokenBudgetGuard
-    budget_guard = TokenBudgetGuard(storage)
-    
-    # Instantiate clients
-    groq_client = GroqClient(
-        api_key=config.groq_api_key,
-        budget_guard=budget_guard,
-        model=config.groq_model_name,
-    )
+    groq_client = make_llm_client(config, storage)  # Claude by default; see llm_provider
     
     if config.docs_mcp_endpoint and config.google_doc_id:
         logger.info(f"Using real Docs MCP client at {config.docs_mcp_endpoint}")

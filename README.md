@@ -5,7 +5,7 @@ App Review Analyst Agent is a tool that automates the collection, filtering, clu
 ## Prerequisites
 
 1. **Python 3.12+** and [uv](https://github.com/astral-sh/uv) (or another dependency manager).
-2. **Groq API Key:** Get one from [Groq Console](https://console.groq.com/).
+2. **Anthropic API access:** run `ant auth login`, or set `ANTHROPIC_API_KEY` (from the [Claude Console](https://platform.claude.com/)). Every LLM step uses Claude Sonnet 5.5; Groq is an option via `llm_provider: groq` in `config.yaml`.
 3. **Google Workspace MCP Server:** A deployed instance of the Google Workspace MCP server configured with your Google account. (First-time setup requires you to complete the OAuth flow on the MCP host).
 
 ## Setup
@@ -30,7 +30,7 @@ App Review Analyst Agent is a tool that automates the collection, filtering, clu
    ```
    Then edit `.env` with your real credentials:
    ```env
-   GROQ_API_KEY=your_groq_api_key_here
+   ANTHROPIC_API_KEY=your_anthropic_api_key_here
    MCP_API_KEY=your_mcp_api_key_here
    DOCS_MCP_ENDPOINT=https://your-mcp-server-url
    GMAIL_MCP_ENDPOINT=https://your-mcp-server-url

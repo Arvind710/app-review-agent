@@ -106,13 +106,11 @@ def relabel(db_path: str = "app_review_insights.db", groq_client=None) -> dict:
 def _build_groq_client(db_path: str):
     """Best-effort Groq client for residual classification; None if unavailable."""
     try:
-        from app_review_insights.llm.groq_client import GroqClient
-        from app_review_insights.llm.budget import TokenBudgetGuard
+        from app_review_insights.llm.factory import make_llm_client
 
-        config = load_config()
-        return GroqClient(config.groq_api_key, TokenBudgetGuard(Storage(db_path)), model=config.groq_model_name)
+        return make_llm_client(load_config(), Storage(db_path))
     except Exception as e:
-        logger.warning("Groq client unavailable, residuals stay unthemed: %s", e)
+        logger.warning("LLM client unavailable, residuals stay unthemed: %s", e)
         return None
 
 

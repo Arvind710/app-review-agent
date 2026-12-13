@@ -7,7 +7,9 @@ window_weeks: 12
 # Raised from 5: per-review assignment surfaces ~9 real themes; a cap of 5
 # forced complaint themes (support, fees, performance) into catch-all buckets.
 theme_cap: 9
-groq_model_name: "openai/gpt-oss-120b"
+llm_provider: "anthropic"
+anthropic_model_name: "claude-sonnet-5-5"
+groq_model_name: "openai/gpt-oss-120b"  # used when llm_provider is "groq"
 min_word_count: 5
 filter_emoji: true
 filter_hindi: true

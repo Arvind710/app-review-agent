@@ -44,11 +44,7 @@ jobs:
       - name: Fill the next weeks
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          # Paid Groq tier: set these repository variables to the console's limits (empty = free plan)
-          GROQ_MAX_TPM: ${{ vars.GROQ_MAX_TPM }}
-          GROQ_MAX_TPD: ${{ vars.GROQ_MAX_TPD }}
-          GROQ_MAX_RPM: ${{ vars.GROQ_MAX_RPM }}
-          GROQ_MAX_RPD: ${{ vars.GROQ_MAX_RPD }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           MCP_API_KEY: ${{ secrets.MCP_API_KEY }}
           RECIPIENT_EMAIL: ${{ secrets.RECIPIENT_EMAIL }}
         run: uv run python scripts/backfill.py --from 2026-W23 --to 2026-W49 --redo-before 2026-12-14 --max-weeks 30

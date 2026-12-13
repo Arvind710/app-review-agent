@@ -29,6 +29,8 @@ def test_labels_saved_per_batch_and_budget_stop_raises():
 
 def test_review_label_store_roundtrip(tmp_path):
     db = Storage(str(tmp_path / "l.db"))
-    db.save_review_labels({"a": "Trading", "b": "KYC"})
-    db.save_review_labels({"a": "Customer Support"})
-    assert db.get_review_labels(["a", "b", "c"]) == {"a": "Customer Support", "b": "KYC"}
+    db.save_review_labels({"a": "Trading", "b": "KYC"}, "claude-sonnet-5-5")
+    db.save_review_labels({"a": "Customer Support"}, "claude-sonnet-5-5")
+    db.save_review_labels({"c": "Trading"}, "openai/gpt-oss-120b")
+    assert db.get_review_labels(["a", "b", "c"], "claude-sonnet-5-5") == {"a": "Customer Support", "b": "KYC"}
+    assert db.get_review_labels(["a", "b", "c"], "openai/gpt-oss-120b") == {"c": "Trading"}

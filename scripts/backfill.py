@@ -20,7 +20,8 @@ from datetime import date, datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app_review_insights.llm.budget import BUDGET_TPD_LIMIT  # noqa: E402
+from app_review_insights.config import load_config  # noqa: E402
+from app_review_insights.llm.budget import limits_for  # noqa: E402
 from app_review_insights.storage.db import Storage  # noqa: E402
 
 # One week costs ~22K tokens; keep a margin so a week never dies half-way.
@@ -67,6 +68,7 @@ def main() -> int:
     args = ap.parse_args()
 
     storage = Storage()
+    day_budget = limits_for(load_config().llm_provider).budget_tpd
     todo = [w for w in iso_weeks(args.start, args.end) if not is_done(storage, w, args.redo_before)]
     print(f"Weeks still to fill: {len(todo)} {todo}")
 
@@ -75,7 +77,7 @@ def main() -> int:
     filled, failed = [], False
     for week in todo[: args.max_weeks]:
         used = tokens_used_today(storage)
-        if used + TOKENS_PER_WEEK_RESERVE > BUDGET_TPD_LIMIT:
+        if used + TOKENS_PER_WEEK_RESERVE > day_budget:
             print(f"Stopping: {used:,} tokens used today; the next week could exceed the daily budget.")
             break
         print(f"--- {week} (tokens used today: {used:,})", flush=True)
