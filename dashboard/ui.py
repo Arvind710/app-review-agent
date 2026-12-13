@@ -90,3 +90,113 @@ def render_dq_banner(dq_results: dict):
     failed = [k for k, v in dq_results.items() if not v]
     if failed:
         st.error(f"**Data Quality Warning**: The following contracts failed: {', '.join(failed)}")
+
+
+# --- Redesign: Notion-like look, shared by every page --------------------------
+import os  # noqa: E402
+
+# Validated categorical palette (dataviz skill, references/palette.md), light
+# surface. A theme keeps its colour on every chart: colour follows the entity,
+# never its rank (see theme_colors).
+SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+INK = "#37352F"
+MUTED = "#787774"
+GRID = "#EDEDEC"
+CRITICAL = "#dc3c3d"   # status only, always with a label
+GOOD = "#0aac23"       # status only, always with a label
+
+STATUS = {
+    "spike": ("Spike", "🔺", "Complaints are ≥1.5× this theme's usual week"),
+    "normal": ("Usual level", "•", "Within the theme's usual range"),
+    "below": ("Below usual", "▾", "Fewer complaints than the theme's usual week"),
+    "no_baseline": ("No baseline yet", "◦", "Fewer than 4 complete earlier weeks to compare with"),
+    "unknown": ("", "", ""),
+}
+
+
+def editable() -> bool:
+    """Write controls (status updates, exports, re-linking) appear only in a
+    private copy run with DASHBOARD_EDITABLE=1. The public demo is read-only:
+    anyone can open it, and its writes would vanish on the next restart."""
+    return os.getenv("DASHBOARD_EDITABLE") == "1"
+
+
+def inject_css() -> None:
+    st.markdown(
+        """
+        <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        html, body, [class*="css"], .stMarkdown, .stText, button, input, textarea, select {
+            font-family: Inter, ui-sans-serif, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif !important;
+        }
+        .block-container { max-width: 980px; padding-top: 2.2rem; padding-bottom: 4rem; }
+        h1 { font-weight: 700 !important; letter-spacing: -0.02em; font-size: 2.1rem !important; }
+        h2 { font-weight: 600 !important; letter-spacing: -0.01em; font-size: 1.35rem !important; margin-top: 1.6rem !important; }
+        h3 { font-weight: 600 !important; font-size: 1.1rem !important; }
+        p, li { line-height: 1.6; }
+        hr { border-color: #EDEDEC !important; }
+        /* Hide Streamlit chrome */
+        #MainMenu, footer, [data-testid="stDecoration"], [data-testid="stStatusWidget"],
+        .stDeployButton, [data-testid="stAppDeployButton"] { display: none !important; visibility: hidden; }
+        header[data-testid="stHeader"] { background: transparent; }
+        /* Sidebar like Notion's */
+        [data-testid="stSidebar"] { border-right: 1px solid #EDEDEC; }
+        [data-testid="stSidebarNav"] a span { font-size: 0.95rem; }
+        /* Callouts: any container whose key starts with "callout" */
+        [class*="st-key-callout"] {
+            background: #F7F7F5; border-radius: 8px; padding: 16px 18px 10px 18px;
+        }
+        [class*="st-key-callout-spike"] { background: #FDEBEC; }
+        [class*="st-key-callout-info"] { background: #E7F3F8; }
+        /* Metric cards */
+        [data-testid="stMetric"] { background: #FFFFFF; border: 1px solid #EDEDEC; border-radius: 8px; padding: 12px 14px; }
+        [data-testid="stMetricLabel"] p { color: #787774; font-weight: 500; }
+        /* Expanders as Notion toggles */
+        [data-testid="stExpander"] details { border: none !important; }
+        [data-testid="stExpander"] summary { padding-left: 0 !important; color: #37352F; }
+        .muted { color: #787774; font-size: 0.92rem; }
+        .pill { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 0.8rem;
+                font-weight: 500; background: #EDEDEC; color: #37352F; margin-left: 6px; }
+        .pill-spike { background: #FBD7D8; color: #9F2B2C; }
+        .pill-below { background: #DDF0E0; color: #1C6B2A; }
+        .quote { border-left: 3px solid #D3D3D1; padding: 2px 0 2px 12px; color: #4B4A47; font-style: italic; margin: 8px 0; }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def status_pill(status: str) -> str:
+    label, icon, _ = STATUS.get(status, STATUS["unknown"])
+    if not label:
+        return ""
+    cls = {"spike": "pill pill-spike", "below": "pill pill-below"}.get(status, "pill")
+    return f'<span class="{cls}" title="{STATUS[status][2]}">{icon} {label}</span>'
+
+
+def theme_colors(themes) -> dict:
+    """A stable colour per theme name: alphabetical order, so a theme never
+    changes colour when filters change which themes are shown."""
+    return {t: SERIES[i % len(SERIES)] for i, t in enumerate(sorted(set(themes)))}
+
+
+def style_fig(fig, height: int = 280, y_title: str = "", percent: bool = False):
+    """Quiet axes and grid, hover on, no toolbar clutter."""
+    fig.update_layout(
+        height=height,
+        margin=dict(l=8, r=8, t=8, b=8),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        font=dict(family="Inter, sans-serif", size=12, color=INK),
+        hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title=None),
+        showlegend=True,
+    )
+    fig.update_xaxes(showgrid=False, linecolor=GRID, tickfont=dict(color=MUTED), tickangle=0, nticks=10)
+    fig.update_yaxes(gridcolor=GRID, zeroline=False, tickfont=dict(color=MUTED),
+                     title=dict(text=y_title, font=dict(color=MUTED, size=12)),
+                     tickformat=".0%" if percent else None, rangemode="tozero")
+    return fig
+
+
+PLOTLY_CONFIG = {"displayModeBar": False}

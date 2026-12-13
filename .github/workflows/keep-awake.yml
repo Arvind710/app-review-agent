@@ -1,0 +1,24 @@
+name: Keep dashboard awake
+# Streamlit Community Cloud sleeps apps with no visitors for a while; a sleeping
+# app shows a wake-up screen to the next visitor. Visiting every 8 hours avoids it.
+"on":
+  schedule:
+    - cron: '17 */8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - name: Visit the dashboard
+        run: |
+          uv run --no-project --with playwright==1.49.1 python -m playwright install --with-deps chromium
+          uv run --no-project --with playwright==1.49.1 python scripts/keep_awake.py
