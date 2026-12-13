@@ -32,7 +32,7 @@ def storage(tmp_path):
     db_file = tmp_path / "test.db"
     db = Storage(str(db_file))
     # Initialize some dummy data
-    db.upsert_review(ReviewRecord(review_id="r1", source="test", original_id="1", title="Title1", text="This is a very long review that talks about bugs. " * 20, rating=1, review_date="2023-01-01", app_version="1", storefront="us", locale="en"))
+    db.upsert_review(ReviewRecord(review_id="r1", source="test", original_id="1", title="Title1", text="This is a very long review that talks about bugs. " * 20, rating=1, review_date="2023-01-04", app_version="1", storefront="us", locale="en"))
     db.upsert_review(ReviewRecord(review_id="r2", source="test", original_id="2", title="Title2", text="Love the UI.", rating=5, review_date="2023-01-02", app_version="1", storefront="us", locale="en"))
     db.upsert_review(ReviewRecord(review_id="r3", source="test", original_id="3", title="Title3", text="Need more features.", rating=3, review_date="2023-01-03", app_version="1", storefront="us", locale="en"))
     return db

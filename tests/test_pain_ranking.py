@@ -100,3 +100,92 @@ def test_quotable_review_beats_shorter_unquotable_one():
     good = "Orders sit pending for minutes during market open and then fail without any reason given to me."
     bad = "FRAUD FRAUD FRAUD APP"
     assert _quote_score(good) < _quote_score(bad)
+
+
+# --- hybrid window: this week's counts against the theme's usual week ---------
+from app_review_insights.summarize.select import scope_to_week  # noqa: E402
+
+WEEKS = ["2026-W40", "2026-W41", "2026-W42", "2026-W43", "2026-W44"]
+
+
+def _wk(rid, week, rating, source="play_store_in"):
+    r = _review(rid, f"review {rid} about the app being slow on the order screen today", rating)
+    r.iso_week, r.source = week, source
+    return r
+
+
+@pytest.fixture
+def weekly(tmp_path):
+    """Support: 3 complaints a week, then 12 in W44 (a spike).
+    Trading: steady 15 a week (bigger, but normal). Charts: 2 a week.
+    Each week also has 40 praise reviews, so all weeks have >= 50 Play Store reviews."""
+    db = Storage(str(tmp_path / "w.db"))
+    sup, trd, cht = [], [], []
+    for w in WEEKS:
+        n_sup = 12 if w == "2026-W44" else 3
+        sup += [_wk(f"s{w}{i}", w, 1) for i in range(n_sup)]
+        trd += [_wk(f"t{w}{i}", w, 2) for i in range(15)]
+        cht += [_wk(f"c{w}{i}", w, 2) for i in range(2)]
+    praise = [_wk(f"p{w}{i}", w, 5) for w in WEEKS for i in range(40)]
+    for r in sup + trd + cht + praise:
+        db.upsert_review(r)
+
+    def th(tid, label, revs):
+        return ThemeRecord(tid, "run", label, len(revs), [r.review_id for r in revs])
+    return db, [th("sup", "Customer Support", sup), th("trd", "Trading", trd), th("cht", "Charts", cht),
+                th("res", "Unthemed", praise)]
+
+
+def test_counts_are_this_week_only_with_a_baseline(weekly):
+    db, themes = weekly
+    ranked = dict((t.label, s) for t, s in rank_by_pain(themes, db, iso_week="2026-W44"))
+    assert (ranked["Trading"].complaints, ranked["Trading"].total) == (15, 15)
+    assert ranked["Trading"].baseline == 15 and not ranked["Trading"].is_spike
+    assert ranked["Customer Support"].baseline == 3 and ranked["Customer Support"].is_spike
+
+
+def test_no_baseline_before_four_earlier_weeks(weekly):
+    db, themes = weekly
+    s = dict((t.label, s) for t, s in rank_by_pain(themes, db, iso_week="2026-W43"))["Trading"]
+    assert s.baseline_weeks == 3 and not s.has_baseline and s.ratio is None and not s.is_spike
+
+
+def test_gap_weeks_do_not_drag_the_baseline_down(weekly):
+    db, themes = weekly
+    # W45 has no reviews at all; W46's baseline still averages only weeks with data
+    extra = [_wk(f"t46{i}", "2026-W46", 2) for i in range(15)]
+    # W45: only an App Store trickle, so it must not count as a baseline week either
+    extra += [_wk(f"a45{i}", "2026-W45", 1, source="app_store_in") for i in range(10)]
+    for r in extra:
+        db.upsert_review(r)
+    themes[1].member_review_ids += [r.review_id for r in extra]  # W45 trickle lands in Trading too
+    s = dict((t.label, s) for t, s in rank_by_pain(themes, db, iso_week="2026-W46"))["Trading"]
+    assert s.baseline_weeks == 5 and s.baseline == 15
+
+
+def test_a_spike_outside_the_top_k_takes_a_slot(weekly):
+    db, themes = weekly
+    top = [t.label for t, _ in rank_by_pain(themes, db, iso_week="2026-W44", k=1)]
+    assert top == ["Customer Support"]  # Trading has more complaints, but it's a normal week
+
+
+def test_scope_to_week_keeps_only_that_weeks_members(weekly):
+    db, themes = weekly
+    scoped = scope_to_week(themes[0], db, "2026-W44")
+    assert scoped.member_count == 12 and all(i.startswith("s2026-W44") for i in scoped.member_review_ids)
+
+
+def test_render_says_how_the_week_compares():
+    from app_review_insights.summarize.render import _vs_usual
+    assert "up 4.0×" in _vs_usual({"complaints": 12, "baseline": 3.0, "spike": True})
+    assert "about its usual ~15" in _vs_usual({"complaints": 15, "baseline": 15.0, "spike": False})
+    assert _vs_usual({"complaints": 5, "baseline": None, "spike": False}) == " · no baseline yet"
+    assert _vs_usual({"complaints": 5, "total": 9}) == ""  # notes made before baselines existed
+
+
+def test_unsupported_rise_is_detected():
+    from app_review_insights.summarize.generate import claims_unsupported_rise
+    calm = {"A": {"spike": False}, "B": {"spike": False}}
+    assert claims_unsupported_rise("Trading complaints surged this week.", calm)
+    assert not claims_unsupported_rise("Trading complaints stayed near their usual level.", calm)
+    assert not claims_unsupported_rise("Support complaints spiked.", {"A": {"spike": True}})

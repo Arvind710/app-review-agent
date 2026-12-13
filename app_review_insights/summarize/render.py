@@ -15,6 +15,20 @@ def dashboard_week_url(dashboard_url: str | None, iso_week: str) -> str | None:
     return f"{dashboard_url.rstrip('/')}/?week={iso_week}" if dashboard_url else None
 
 
+def _vs_usual(s: dict) -> str:
+    """' — 1.8× its usual ~47 a week ⚠' etc.; empty for notes made before baselines."""
+    if "baseline" not in s:
+        return ""
+    base = s["baseline"]
+    if base is None:
+        return " · no baseline yet"
+    if s.get("spike"):
+        return f" · **up {s['complaints'] / base:.1f}× on its usual ~{base:.0f} a week**" if base else " · **new this week**"
+    if base and s["complaints"] < 0.67 * base:
+        return f" · below its usual ~{base:.0f} a week"
+    return f" · about its usual ~{base:.0f} a week"
+
+
 def render_markdown(note: WeeklyNote, dashboard_url: str | None = None) -> str:
     """Render a WeeklyNote into a Markdown string."""
     lines = []
@@ -42,7 +56,7 @@ def render_markdown(note: WeeklyNote, dashboard_url: str | None = None) -> str:
         for theme in note.top_themes:
             s = note.theme_stats.get(theme)
             if s:
-                lines.append(f"- **{theme}**: {s['complaints']} complaints (1–3★) of {s['total']} reviews")
+                lines.append(f"- **{theme}**: {s['complaints']} complaints (1–3★) of {s['total']} reviews this week{_vs_usual(s)}")
             else:
                 lines.append(f"- **{theme}**")
         lines.append("")

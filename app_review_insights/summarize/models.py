@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Dict, List
+from typing import Any, Dict, List
 
 class GeneratedAction(BaseModel):
     action: str = Field(description="The action item to take.")
@@ -14,7 +14,7 @@ class WeeklyNote(BaseModel):
     iso_week: str
     top_themes: List[str]
     # label -> {"total": n, "complaints": n}; empty for notes made before 2026-12
-    theme_stats: Dict[str, Dict[str, int]] = Field(default_factory=dict)
+    theme_stats: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
     quotes: List[str]
     actions: List[GeneratedAction]
     note_prose: str

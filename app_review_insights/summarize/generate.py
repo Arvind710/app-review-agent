@@ -1,12 +1,13 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 import logging
+import re
 
 from app_review_insights.storage.db import Storage
 from app_review_insights.storage.models import ThemeRecord
 from app_review_insights.llm.groq_client import GroqClient
 from .models import LLMNoteResponse, WeeklyNote, GeneratedAction
-from .select import rank_by_pain, select_quotes, complaint_snippets
+from .select import rank_by_pain, select_quotes, complaint_snippets, scope_to_week
 from .note_prompt import SYSTEM_PROMPT, USER_PROMPT_TEMPLATE
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,27 @@ def validate_action_grounding(actions: List[GeneratedAction], theme_labels: List
                 action.theme_label = theme_labels[0]
     return actions
 
+def _baseline_phrase(s: dict) -> str:
+    """How this week compares with the theme's usual week, for the prompt and the Doc."""
+    if s.get("baseline") is None:
+        return "status: no baseline (fewer than 4 earlier weeks of data)"
+    base = s["baseline"]
+    if s.get("spike"):
+        ratio = f"{s['complaints'] / base:.1f}x" if base else "new"
+        return f"status: spike, {ratio} its usual ~{base:.0f} complaints a week"
+    if base and s["complaints"] < 0.67 * base:
+        return f"status: below usual, its usual is ~{base:.0f} complaints a week"
+    return f"status: normal, its usual is ~{base:.0f} complaints a week"
+
+
+_RISE_WORDS = re.compile(r"\b(spik\w*|surg\w*|doubl\w*|tripl\w*|soar\w*|jump\w*)\b", re.I)
+
+
+def claims_unsupported_rise(prose: str, stats: dict) -> bool:
+    """True if the prose talks about a rise while no theme's status is spike."""
+    return not any(s.get("spike") for s in stats.values()) and bool(_RISE_WORDS.search(prose))
+
+
 def generate_weekly_note(
     run_id: str, 
     iso_week: str, 
@@ -44,9 +66,11 @@ def generate_weekly_note(
         themes, storage,
         exclude=non_actionable_themes if non_actionable_themes is not None else ["Overall Satisfaction"],
         complaint_max_rating=complaint_max_rating,
+        iso_week=iso_week,
     )
-    top_themes = [t for t, _ in ranked]
-    stats = {t.label: {"total": s.total, "complaints": s.complaints} for t, s in ranked}
+    # Quotes and evidence come from the week being reported, not the whole window
+    top_themes = [scope_to_week(t, storage, iso_week) for t, _ in ranked]
+    stats = {t.label: s.as_dict() for t, s in ranked}
     
     if not top_themes:
         return WeeklyNote(
@@ -70,7 +94,7 @@ def generate_weekly_note(
     themes_context = ""
     for label in top_labels:
         s = stats[label]
-        themes_context += f"- Theme: {label} ({s['total']} reviews, {s['complaints']} rated 1-{complaint_max_rating} stars)\n"
+        themes_context += f"- Theme: {label} (this week: {s['total']} reviews, {s['complaints']} rated 1-{complaint_max_rating} stars; {_baseline_phrase(s)})\n"
         if snippets.get(label):
             themes_context += "  Complaints:\n"
             for snip in snippets[label]:
@@ -81,6 +105,11 @@ def generate_weekly_note(
     # Generate LLM Note
     response_model = LLMNoteResponse
     llm_response = groq_client.generate_structured(SYSTEM_PROMPT, user_prompt, response_model)
+    if claims_unsupported_rise(llm_response.note_prose, stats):
+        logger.warning("Note describes a rise no theme's numbers support; regenerating once.")
+        correction = ("\n\nNo theme is a spike this week. Do not describe any theme as rising, "
+                      "spiking, surging or doubling.")
+        llm_response = groq_client.generate_structured(SYSTEM_PROMPT, user_prompt + correction, response_model)
     
     # Post-generate word count validation (C6)
     words = llm_response.note_prose.split()
