@@ -127,13 +127,15 @@ def story(d: Demo, base: str, week: str):
     p = d.page
     p.goto(f"{base}/?week={week}")
     d.ready("Top 3 pain points")
-    d.mark("start")
 
-    # Title card
+    # Title card: the video starts once it is fully shown, so its first frame
+    # (what a visitor sees before pressing play) is the card, not a loading page
     card(p, ["Every Monday, an AI agent reads a week of Groww's App Store and Play Store reviews "
              "and tells the product team what changed, what hurts, and what to do next."],
          "A one-minute tour · built by a PM, for PMs")
-    d.wait(3.6)
+    d.wait(1.2)
+    d.mark("start")
+    d.wait(3.4)
     p.evaluate("demoCardOff()")
     d.wait(0.6)
 
