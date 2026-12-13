@@ -645,3 +645,99 @@ def before_after(series: Dict[str, int], at_week: str, complete: set, n: int = 4
     b, a = avg(before), avg(after)
     change = (a - b) / b if (a is not None and b) else None
     return {"before": b, "after": a, "weeks_before": len(before), "weeks_after": len(after), "change": change}
+
+
+# --- data for the tested patterns and the version drill-down ------------------
+
+def insight_frames(db: ReadOnlyDB, weeks: List[str]):
+    """Reviews and their theme labels in the given weeks, as DataFrames for
+    dashboard.insights."""
+    import pandas as pd
+    if not weeks:
+        return pd.DataFrame(columns=["review_id", "iso_week", "rating", "review_date"]), \
+            pd.DataFrame(columns=["review_id", "label"])
+    q = ",".join("?" * len(weeks))
+    reviews = pd.DataFrame(db.query(
+        f"""SELECT review_id, iso_week, rating, review_date FROM reviews
+            WHERE iso_week IN ({q}) AND source IN ('app_store_in', 'play_store_in')""", list(weeks)),
+        columns=["review_id", "iso_week", "rating", "review_date"])
+    themes = pd.DataFrame(db.query(
+        f"SELECT review_id, label FROM v_theme_week WHERE iso_week IN ({q})", list(weeks)),
+        columns=["review_id", "label"])
+    return reviews, themes
+
+
+@dataclass
+class VersionComparison:
+    other: str                 # the version compared against (or "other versions")
+    weeks: int
+    n: int
+    complaint_share: float
+    other_n: int
+    other_complaint_share: float
+    avg_rating: Optional[float]
+    other_avg_rating: Optional[float]
+    verdict: str               # "Worse" | "Better" | "Same" | "Too few reviews"
+
+
+def _stats_for(db: ReadOnlyDB, version_clause: str, params: list, weeks: List[str]):
+    q = ",".join("?" * len(weeks))
+    row = db.one(
+        f"""SELECT COUNT(*) AS n, SUM(rating <= {COMPLAINT_MAX_RATING}) AS c, AVG(rating) AS r
+            FROM reviews WHERE {version_clause} AND iso_week IN ({q})
+              AND source IN ('app_store_in', 'play_store_in')""", [*params, *weeks])
+    return (row["n"] or 0), (row["c"] or 0), row["r"]
+
+
+def compare_with_previous(db: ReadOnlyDB, version: str, reports: List["VersionReport"],
+                          weeks: set, min_reviews: int = 30) -> Optional[VersionComparison]:
+    """This version against the one released before it, counted only in the weeks
+    both were being reviewed: the release question ("did the update help?")
+    without blaming a market week on either."""
+    older = sorted((r.version for r in reports if _version_key(r.version) < _version_key(version)),
+                   key=_version_key, reverse=True)
+    if not older:
+        return None
+    prev = older[0]
+    q_w = ",".join("?" * len(weeks)) if weeks else "''"
+    both = db.query(
+        f"""SELECT iso_week FROM reviews WHERE app_version IN (?, ?) AND iso_week IN ({q_w})
+            GROUP BY iso_week HAVING SUM(app_version = ?) >= 1 AND SUM(app_version = ?) >= 1""",
+        [version, prev, *sorted(weeks), version, prev])
+    overlap = [r["iso_week"] for r in both]
+    if not overlap:
+        return VersionComparison(prev, 0, 0, 0.0, 0, 0.0, None, None, "Too few reviews")
+    n, c, r = _stats_for(db, "app_version = ?", [version], overlap)
+    pn, pc, pr = _stats_for(db, "app_version = ?", [prev], overlap)
+    share, pshare = (c / n if n else 0.0), (pc / pn if pn else 0.0)
+    return VersionComparison(prev, len(overlap), n, share, pn, pshare, r, pr,
+                             _verdict(share, n, pshare if pn else None, pn, min_reviews))
+
+
+def version_theme_mix(db: ReadOnlyDB, version: str, weeks: List[str], top: int = 5) -> List[dict]:
+    """What this version's complaints are about, against other versions' complaints
+    in the same weeks (shares of each side's complaints)."""
+    if not weeks:
+        return []
+    q = ",".join("?" * len(weeks))
+    rows = db.query(
+        f"""SELECT tw.label AS theme, SUM(r.app_version = ?) AS mine, SUM(r.app_version != ?) AS other
+            FROM v_theme_week tw JOIN reviews r ON r.review_id = tw.review_id
+            WHERE r.rating <= {COMPLAINT_MAX_RATING} AND tw.iso_week IN ({q}) AND r.app_version IS NOT NULL
+            GROUP BY tw.label""",
+        [version, version, *weeks])
+    rows = [r for r in rows if r["theme"] not in UNTHEMED_LABELS | NON_TOPIC_LABELS]
+    mine_tot, other_tot = sum(r["mine"] or 0 for r in rows), sum(r["other"] or 0 for r in rows)
+    if not mine_tot:
+        return []
+    out = [{"theme": r["theme"], "mine": (r["mine"] or 0) / mine_tot,
+            "others": (r["other"] or 0) / other_tot if other_tot else None, "count": r["mine"] or 0}
+           for r in rows]
+    return sorted(out, key=lambda x: x["mine"], reverse=True)[:top]
+
+
+def version_weeks(db: ReadOnlyDB, version: str, weeks: set) -> List[str]:
+    q = ",".join("?" * len(weeks)) if weeks else "''"
+    return [r["iso_week"] for r in db.query(
+        f"SELECT DISTINCT iso_week FROM reviews WHERE app_version = ? AND iso_week IN ({q}) ORDER BY iso_week",
+        [version, *sorted(weeks)])]

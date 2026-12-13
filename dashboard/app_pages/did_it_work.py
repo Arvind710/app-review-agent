@@ -1,8 +1,8 @@
-"""Did it work? Are the problems the pulse flagged going away?
+"""Problem tracker: are the problems the pulse flagged going away?
 
 For the PM (what to keep pushing on) and leadership (are things improving).
 One card per flagged problem, worst first; every individual suggestion is in
-the table at the bottom."""
+the list at the bottom."""
 import datetime
 import html
 import uuid
@@ -55,7 +55,7 @@ def _spark(t, weeks, complete):
 
 
 def render(db: ReadOnlyDB, iso_week: str):
-    st.title("Did it work?")
+    st.title("Problem tracker")
     st.markdown(
         '<p class="muted">Are the problems the pulse flagged going away? Each card is one problem: how often it was '
         'flagged, how its complaints moved since, and the latest suggestion.</p>',
@@ -135,23 +135,36 @@ def render(db: ReadOnlyDB, iso_week: str):
     with st.expander(f"Every suggestion, week by week ({len(actions)})"):
         q = st.text_input("Filter", placeholder="Filter by theme or words", key="dw_filter",
                           label_visibility="collapsed")
-        df = pd.DataFrame(actions).sort_values("iso_week", ascending=False)
-        if q.strip():
-            m = df["theme"].str.contains(q, case=False) | df["action"].str.contains(q, case=False)
-            df = df[m]
-        df["week"] = [week_range_label(w) for w in df["iso_week"]]
-        df["kind"] = [p if isinstance(p, str) and p else ("Problem" if f else "Build on praise")
-                      for p, f in zip(df.get("problem", [None] * len(df)), df["flagged"])]
-        st.dataframe(df[["week", "theme", "kind", "action"]], hide_index=True, width="stretch",
-                     column_config={"week": st.column_config.TextColumn("Week", width="small"),
-                                    "theme": st.column_config.TextColumn("Theme", width="small"),
-                                    "kind": st.column_config.TextColumn("Pain point", width="medium"),
-                                    "action": st.column_config.TextColumn("Suggestion", width="large")})
+        st.markdown(_suggestion_list(actions, q), unsafe_allow_html=True)
 
     if editable():
         show = pd.DataFrame(actions).sort_values("iso_week", ascending=False)
         show["week"] = [week_range_label(w) for w in show["iso_week"]]
         _status_editor(db, show.reset_index(drop=True))
+
+
+def _suggestion_list(actions: list, q: str = "") -> str:
+    """Every suggestion as a list grouped by week, newest first: easier to read
+    than a table whose long sentences get cut off."""
+    q = q.strip().lower()
+    by_week: dict = {}
+    for a in actions:
+        text = f"{a['theme']} {a.get('problem') or ''} {a['action']}".lower()
+        if not q or q in text:
+            by_week.setdefault(a["iso_week"], []).append(a)
+    if not by_week:
+        return '<p class="muted">No suggestion matches.</p>'
+    out = []
+    for w in sorted(by_week, reverse=True):
+        items = []
+        for a in by_week[w]:
+            problem = a.get("problem")
+            head = (f"<b>{html.escape(problem)}</b> · {html.escape(a['theme'])}" if problem
+                    else f"<b>{html.escape(a['theme'])}</b>")
+            items.append(f"<li>{head}<br>{html.escape(a['action'])}</li>")
+        out.append(f'<p style="margin:0.9rem 0 0.2rem"><b>{week_range_label(w)}</b></p>'
+                   f'<ul style="margin-top:0">{"".join(items)}</ul>')
+    return "".join(out)
 
 
 def _tracked(db: ReadOnlyDB) -> dict:

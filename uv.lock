@@ -90,6 +90,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "requests" },
     { name = "scikit-learn" },
+    { name = "scipy" },
     { name = "streamlit" },
     { name = "typer" },
 ]
@@ -117,6 +118,7 @@ requires-dist = [
     { name = "responses", marker = "extra == 'dev'" },
     { name = "ruff", marker = "extra == 'dev'" },
     { name = "scikit-learn", specifier = ">=1.3.0" },
+    { name = "scipy", specifier = ">=1.11" },
     { name = "streamlit", specifier = ">=1.30.0" },
     { name = "typer", specifier = ">=0.9.0" },
 ]

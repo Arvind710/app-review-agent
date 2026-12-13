@@ -2,8 +2,8 @@
 
 Five pages, each answering one question for the people the pulse serves (product,
 support, leadership): This week (what are users talking about, and what to fix?),
-Trends (better or worse? which release?), Reviews (what exactly did they say?),
-Did it work? (are the flagged problems going away?), How it works (can I trust it?).
+Trends (better or worse? which release?), Problem tracker (are the flagged problems
+going away?), Reviews (what exactly did they say?), How it works (can I trust it?).
 Each page module exposes render(db, iso_week).
 """
 import os
@@ -22,7 +22,8 @@ from dashboard.db import ReadOnlyDB
 from dashboard.pulse_data import coverage_by_week, default_week, week_options, week_range_label
 from dashboard.ui import inject_css
 
-st.set_page_config(page_title="Groww App Review Pulse", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Groww App Review Pulse", page_icon="📊", layout="wide",
+                   initial_sidebar_state="expanded")
 inject_css()
 
 cfg = load_config()
@@ -48,21 +49,17 @@ def _week_label(w: str) -> str:
     return week_range_label(w) + (f"  ·  {', '.join(tags)}" if tags else "")
 
 
-# Week selection, kept in sync with ?week= so a link opens a specific week
+# Week selection. The picker owns its value through a session key: passing a
+# changing index= instead makes Streamlit treat it as a new widget, so every
+# other pick was lost. ?week= seeds it, so a shared link opens that week.
 requested = st.query_params.get("week")
-start = requested if requested in weeks else default_week(db, weeks)
+if st.session_state.get("selected_week") not in weeks:
+    st.session_state["selected_week"] = requested if requested in weeks else default_week(db, weeks)
 
-with st.sidebar:
-    st.markdown("### 📊 App Review Pulse")
-    st.markdown('<p class="muted" style="margin-top:-8px">Groww · updated every Monday</p>', unsafe_allow_html=True)
-    selected_week = st.selectbox("Week", weeks, index=weeks.index(start), format_func=_week_label,
-                                 help="Weeks run Monday to Sunday. Every page shows the week picked here.")
-if st.query_params.get("week") != selected_week:
-    st.query_params["week"] = selected_week
 
 def _page(module, title, icon, url_path, default=False):
     def _run():
-        module.render(db, selected_week)
+        module.render(db, st.session_state["selected_week"])
     _run.__name__ = url_path
     return st.Page(_run, title=title, icon=icon, url_path=url_path, default=default)
 
@@ -70,10 +67,22 @@ def _page(module, title, icon, url_path, default=False):
 nav.PAGES.update({
     "this_week": _page(this_week, "This week", ":material/today:", "this-week", default=True),
     "trends": _page(trends, "Trends", ":material/trending_up:", "trends"),
+    "did_it_work": _page(did_it_work, "Problem tracker", ":material/task_alt:", "problem-tracker"),
     "reviews": _page(reviews, "Reviews", ":material/forum:", "reviews"),
-    "did_it_work": _page(did_it_work, "Did it work?", ":material/task_alt:", "did-it-work"),
     "how_it_works": _page(how_it_works, "How it works", ":material/info:", "how-it-works"),
 })
-current_page = st.navigation(list(nav.PAGES.values()))
+# The sidebar is drawn by hand so the title and week picker sit above the pages
+current_page = st.navigation(list(nav.PAGES.values()), position="hidden")
+
+with st.sidebar:
+    st.markdown("### 📊 App Review Pulse")
+    st.markdown('<p class="muted" style="margin-top:-8px">Groww · updated every Monday</p>', unsafe_allow_html=True)
+    st.selectbox("Select week", weeks, key="selected_week", format_func=_week_label,
+                 help="Weeks run Monday to Sunday. Every page shows the week picked here.")
+    st.divider()
+    for page in nav.PAGES.values():
+        st.page_link(page, label=page.title, icon=page.icon)
+if st.query_params.get("week") != st.session_state["selected_week"]:
+    st.query_params["week"] = st.session_state["selected_week"]
 
 current_page.run()

@@ -141,6 +141,9 @@ def inject_css() -> None:
         header[data-testid="stHeader"] { background: transparent; }
         /* Sidebar like Notion's */
         [data-testid="stSidebar"] { border-right: 1px solid #EDEDEC; }
+        /* Always open: no collapse button */
+        [data-testid="stSidebarCollapseButton"], [data-testid="stSidebarHeader"] button { display: none !important; }
+        [data-testid="stSidebar"] [data-testid="stPageLink"] a { padding: 0.15rem 0.4rem; }
         [data-testid="stSidebarNav"] a span { font-size: 0.95rem; }
         /* Callouts: any container whose key starts with "callout" */
         [class*="st-key-callout"] {
