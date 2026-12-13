@@ -46,9 +46,12 @@ def main() -> None:
 
     conn = sqlite3.connect(tmp)
     try:
+        # Delivery records are the pipeline's "already published" markers. Drop them
+        # rather than redact: a run seeded from this snapshot must not mistake a
+        # redacted placeholder for a real Doc or draft. The weekly job keeps the
+        # real markers in its Actions cache.
         conn.execute(
-            f"UPDATE artifacts SET content = '[redacted]' "
-            f"WHERE artifact_type IN ({','.join('?' * len(DELIVERY_ARTIFACTS))})",
+            f"DELETE FROM artifacts WHERE artifact_type IN ({','.join('?' * len(DELIVERY_ARTIFACTS))})",
             DELIVERY_ARTIFACTS,
         )
         # Free-text delivery records: run summaries, notes, run pointers.

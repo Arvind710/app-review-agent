@@ -88,10 +88,18 @@ def run(
     
     try:
         pipeline.run(run_id=run_id, iso_week=week, dry_run=dry_run)
-        logger.info("Pipeline execution completed.")
     except Exception as e:
         logger.error(f"Pipeline execution failed: {e}")
         sys.exit(1)
+
+    # Stages that fail or defer (publish errors, Groq budget) log and return rather
+    # than raise. Exit non-zero so a scheduled run that published nothing shows red.
+    if not dry_run:
+        checkpoint = storage.get_or_create_run(run_id, week)
+        if not (checkpoint.stage == "done" and checkpoint.status == "completed"):
+            logger.error(f"Run for {week} stopped at stage '{checkpoint.stage}' ({checkpoint.status}).")
+            sys.exit(1)
+    logger.info("Pipeline execution completed.")
 
 @app.command()
 def status():

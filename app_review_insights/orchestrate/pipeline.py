@@ -240,7 +240,7 @@ class Pipeline:
             theme_sizes = {t.label: t.member_count for t in themes}
             
             doc_id = self.idempotency.get_published_id("google_doc_id", iso_week)
-            draft_id = self.idempotency.get_published_id("gmail_sent_id", iso_week)
+            draft_id = self.idempotency.get_published_id("gmail_draft_id", iso_week)
             
             summary = (
                 f"Run Summary for {iso_week} (run_id: {run_id}):\n"
