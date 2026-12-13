@@ -3,10 +3,15 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import html
+
+from dashboard import nav
 from dashboard.db import ReadOnlyDB
-from dashboard.metrics import Metrics
-from dashboard.pulse_data import theme_complaints_by_week, week_options, week_range_label, week_short, weekly_overview
-from dashboard.ui import PLOTLY_CONFIG, SERIES, render_guarded, style_fig, theme_colors
+from dashboard.pulse_data import (
+    pulse_note, theme_complaints_by_week, theme_palette, top_themes_by_week, version_reports, version_weekly,
+    week_options, week_range_label, week_short, weekly_overview,
+)
+from dashboard.ui import PLOTLY_CONFIG, SERIES, style_fig
 
 
 def _line(fig, weeks, y, name, color, hover):
@@ -37,7 +42,8 @@ def render(db: ReadOnlyDB, iso_week: str):
     last = df.dropna(subset=["complaint_share"])
     if len(last) >= 2:
         a, b = last["complaint_share"].iloc[-2], last["complaint_share"].iloc[-1]
-        verb = "rose" if b > a + 0.01 else "fell" if b < a - 0.01 else "held steady"
+        # Same rule as the pulse: under 5 points is ordinary week-to-week noise
+        verb = "rose" if b >= a + 0.05 else "fell" if b <= a - 0.05 else "held steady"
         st.markdown(f"## Complaints {verb}: {b:.0%} of reviews in the latest week, against {a:.0%} the week before")
     else:
         st.markdown("## Share of reviews that are complaints")
@@ -60,58 +66,137 @@ def render(db: ReadOnlyDB, iso_week: str):
         st.caption(f"Gaps: {n_gaps} week{'s' if n_gaps > 1 else ''} where Play Store reviews weren't collected. "
                    "Their numbers aren't comparable with full weeks, so they're left out.")
 
-    # 3. Complaints by theme
-    st.markdown("## Complaints by theme")
+    # 3. Themes over time
+    st.markdown("## Themes over time")
+    complete = set(df.loc[df["complete"], "iso_week"]) & set(week_options(db))
+    tab_top, tab_lines = st.tabs(["Top 3 each week", "Compare themes"])
+    with tab_top:
+        _top3_table(db, sorted((w for w in complete), reverse=True))
+    with tab_lines:
+        _theme_lines(db, df, complete, iso_week)
+
+    # 4. Releases
+    _releases(db, iso_week, set(df.loc[df["complete"], "iso_week"]))
+
+
+def _top3_table(db: ReadOnlyDB, weeks):
+    """Week | #1 | #2 | #3, newest first. Uses each week's pulse when it has the
+    current format (so spikes and the biggest pain are marked), else counts."""
+    if not weeks:
+        st.caption("No complete weeks yet.")
+        return
+    counted = top_themes_by_week(db, weeks)
+    rows_html = []
+    for w in weeks:
+        note = pulse_note(db, w)
+        if note and note.pain_points and note.pain_points[0].praise is not None:
+            cells = [(p.theme, p.reviews, p.status == "spike", p.biggest_pain) for p in note.pain_points]
+        else:
+            cells = [(r["theme"], r["reviews"], False, False) for r in counted.get(w, [])]
+        rows_html.append((w, cells))
+    colors = theme_palette(db)
+    colors.update({c[0]: "#A5A39E" for _, cells in rows_html for c in cells if c[0] not in colors})
+    head = "".join(f"<th>{h}</th>" for h in ["Week", "#1", "#2", "#3"])
+    body = ""
+    for w, cells in rows_html:
+        tds = "".join(_cell(c, colors) for c in (cells + [None] * 3)[:3])
+        body += f'<tr><td style="white-space:nowrap">{week_range_label(w)}</td>{tds}</tr>'
+    st.markdown(
+        f'<div style="max-height:420px;overflow-y:auto"><table class="plain-table"><thead><tr>{head}</tr></thead>'
+        f"<tbody>{body}</tbody></table></div>",
+        unsafe_allow_html=True,
+    )
+    st.caption("The themes users talked about most each week, with that week's review count. "
+               "General \"great app\" or \"worst app\" reviews aren't a theme. Weeks without full Play Store "
+               "collection are left out.")
+
+
+def _cell(c, colors) -> str:
+    if not c:
+        return "<td></td>"
+    theme, n, spike, pain = c
+    pills = ('<span class="pill pill-spike">Spike</span>' if spike else "") + \
+            ('<span class="pill pill-spike">Biggest pain</span>' if pain else "")
+    return (f'<td><span style="color:{colors[theme]}">●</span> {html.escape(theme)} '
+            f'<span class="muted">{n}</span> {pills}</td>')
+
+
+def _theme_lines(db: ReadOnlyDB, df, complete, iso_week):
     tw = pd.DataFrame([r for r in theme_complaints_by_week(db) if r["iso_week"] <= iso_week])
     if tw.empty:
         st.caption("No themed weeks yet.")
-    else:
-        # Only weeks with complete collection AND a finished run have theme counts;
-        # anything else is a gap, never a zero.
-        complete = set(df.loc[df["complete"], "iso_week"]) & set(week_options(db))
-        tw = tw[tw["iso_week"].isin(complete)]
-        recent = sorted(complete)[-4:]
-        ranking = (tw[tw["iso_week"].isin(recent)].groupby("theme")["complaints"].sum()
-                   .sort_values(ascending=False))
-        all_themes = list(ranking.index) + sorted(set(tw["theme"]) - set(ranking.index))
-        picked = st.multiselect("Themes", all_themes, default=all_themes[:4],
-                                help="Defaults to the four themes with the most complaints in the last four complete weeks.")
-        colors = theme_colors(all_themes)
-        shown = df["iso_week"].tolist()  # the same weeks as the charts above
-        fig = go.Figure()
-        for t in picked:
-            s = tw[tw["theme"] == t].set_index("iso_week")["complaints"]
-            y = [int(s.get(w, 0)) if w in complete else None for w in shown]
-            _line(fig, shown, y, t, colors[t], f"{t}: %{{y}} complaints<extra></extra>")
-        style_fig(fig, height=320, y_title="Complaints per week")
-        st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
-        st.caption("Each theme keeps the same colour on every chart. Hover a week to compare themes.")
-
-    # 4. Releases
-    st.markdown("## App releases")
-    _releases(db, iso_week)
-
-
-def _releases(db: ReadOnlyDB, iso_week: str):
-    metrics = Metrics(db)
-    versions = [v for v in metrics.get_versions(iso_week) if v["n"] >= 20]
-    if not versions:
-        st.caption("Not enough reviews per app version yet (a version needs at least 20).")
         return
-    table = []
-    for v in versions[:8]:
-        ver = v["version"]
-        table.append({
-            "Version": ver,
-            "First seen": week_range_label(v["first_seen"]) if v.get("first_seen") else "",
-            "Reviews": v["n"],
-            "Rating this week": render_guarded(metrics.m14_version_rating(ver, iso_week), lambda x: f"{x:.1f} ★"),
-            "Verdict": render_guarded(metrics.m15_release_verdict(ver, iso_week), lambda x: str(x).title()),
-        })
-    for row in table:  # "Unrated" here just means no reviews of that version this week
-        for k in ("Rating this week", "Verdict"):
-            if row[k] in ("Unrated", "N/A"):
-                row[k] = "–"
+    # Only weeks with complete collection AND a finished run have theme counts;
+    # anything else is a gap, never a zero.
+    tw = tw[tw["iso_week"].isin(complete)]
+    c1, c2 = st.columns([3, 1])
+    measure = c2.segmented_control("Count", ["Reviews", "Complaints"], default="Reviews", key="tr_measure")
+    col = "complaints" if measure == "Complaints" else "reviews"
+    recent = sorted(complete)[-4:]
+    ranking = tw[tw["iso_week"].isin(recent)].groupby("theme")[col].sum().sort_values(ascending=False)
+    all_themes = list(ranking.index) + sorted(set(tw["theme"]) - set(ranking.index))
+    picked = c1.multiselect("Themes", all_themes, default=all_themes[:4],
+                            help="Defaults to the four biggest themes in the last four complete weeks.")
+    colors = theme_palette(db)
+    shown = df["iso_week"].tolist()  # the same weeks as the charts above
+    fig = go.Figure()
+    for t in picked:
+        series = tw[tw["theme"] == t].set_index("iso_week")[col]
+        y = [int(series.get(w, 0)) if w in complete else None for w in shown]
+        _line(fig, shown, y, t, colors[t], f"{t}: %{{y}} {col}<extra></extra>")
+    style_fig(fig, height=320, y_title=f"{measure} per week")
+    st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
+    st.caption("Each theme keeps the same colour on every chart. Hover a week to compare themes.")
+
+
+def _releases(db: ReadOnlyDB, iso_week: str, complete: set):
+    reports = version_reports(db, iso_week, weeks=complete)
+    if not reports:
+        st.markdown("## App releases")
+        st.caption("Not enough reviews per app version yet (a version needs at least 30).")
+        return
+    worse = [r for r in reports if r.verdict == "Worse"]
+    if worse:
+        r = worse[0]
+        about = f", mostly about {r.stands_out}" if r.stands_out else ""
+        st.markdown(f"## Version {r.version} drew more complaints than other versions in the same weeks "
+                    f"({r.complaint_share:.0%} against {r.others_complaint_share:.0%}){about}")
+    else:
+        st.markdown("## No recent app version stands out: complaints are similar across versions")
+    st.markdown('<p class="muted">Did a release cause it? Each version is compared with the other versions '
+                'people were reviewing in the same weeks, so a busy market week isn\'t blamed on a release.</p>',
+                unsafe_allow_html=True)
+    table = [{
+        "Version": r.version,
+        "First seen": week_range_label(r.first_week),
+        "Reviews": r.reviews,
+        "Complaints": f"{r.complaint_share:.0%} vs {r.others_complaint_share:.0%}" if r.others_complaint_share is not None else f"{r.complaint_share:.0%}",
+        "Rating": (f"{r.avg_rating:.1f}★ vs {r.others_avg_rating:.1f}★"
+                   if r.avg_rating is not None and r.others_avg_rating is not None else "–"),
+        "Complaints stand out about": f"{r.stands_out} ({r.stands_out_ratio:.1f}×)" if r.stands_out else "–",
+        "Verdict": {"Worse": "🔺 Worse", "Better": "▾ Better", "Same": "• Same"}.get(r.verdict, r.verdict),
+    } for r in reports]
     st.dataframe(table, hide_index=True, width="stretch")
-    st.caption("Rating needs at least 20 reviews of that version in the week. The verdict compares a version "
-               "with the 4 weeks before it shipped. A dash means too few reviews of that version this week to judge.")
+    st.caption("Counted only in weeks where the Play Store was fully collected. "
+               "“vs” is the other versions in the same weeks. Worse or Better means the gap in complaint share is "
+               "bigger than chance would explain (about 2 standard errors). “Stand out about” is a theme whose share "
+               "of this version's complaints is at least 1.5× its share elsewhere.")
+
+    st.markdown("### Look at one version")
+    c1, c2 = st.columns([2, 1])
+    ver = c1.selectbox("Version", [r.version for r in reports], key="tr_version",
+                       index=[r.version for r in reports].index(worse[0].version) if worse else 0)
+    weekly = version_weekly(db, ver, iso_week)
+    if weekly:
+        fig = go.Figure()
+        wk = [x["iso_week"] for x in weekly]
+        _line(fig, wk, [x["share"] for x in weekly], f"{ver}", SERIES[1],
+              f"%{{customdata}}<br>{ver}: %{{y:.0%}} complaints<extra></extra>")
+        _line(fig, wk, [x["others_share"] for x in weekly], "Other versions", "#A5A39E",
+              "%{customdata}<br>Other versions: %{y:.0%} complaints<extra></extra>")
+        style_fig(fig, height=240, percent=True, y_title="Share of reviews that are complaints")
+        st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
+    with c2:
+        st.write("")
+        if st.button("Read this version's reviews →", type="tertiary", key="tr_ver_reviews"):
+            nav.go("reviews", reviews_version=ver, reviews_scope="all", reviews_kind="Complaints (1–3★)")

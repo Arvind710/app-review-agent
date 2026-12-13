@@ -159,6 +159,10 @@ def inject_css() -> None:
                 font-weight: 500; background: #EDEDEC; color: #37352F; margin-left: 6px; }
         .pill-spike { background: #FBD7D8; color: #9F2B2C; }
         .pill-below { background: #DDF0E0; color: #1C6B2A; }
+        .plain-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+        .plain-table th { text-align: left; color: #787774; font-weight: 500; border-bottom: 1px solid #EDEDEC;
+                          padding: 6px 8px; position: sticky; top: 0; background: #FFFFFF; }
+        .plain-table td { border-bottom: 1px solid #F1F1EF; padding: 6px 8px; vertical-align: top; }
         .quote { border-left: 3px solid #D3D3D1; padding: 2px 0 2px 12px; color: #4B4A47; font-style: italic; margin: 8px 0; }
         </style>
         """,

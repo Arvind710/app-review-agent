@@ -70,3 +70,66 @@ def test_coverage_needs_play_store():
     assert WeekCoverage("w", play=180, app_store=12).complete
     trickle = WeekCoverage("w", play=0, app_store=16)
     assert not trickle.complete and "App Store" in trickle.note
+
+
+NEW_NOTE = """# App Review Pulse — 2026-W50
+Explore trends → [Open the dashboard](https://x/?week=2026-W50)
+
+## This week
+**175 reviews · 3.3★ average · 43% complaints, 57% praise** (complaints 40% last week)
+Steady overall mood, but trading complaints are the biggest pain.
+
+## Top themes
+- **User Experience** · 34 reviews: 4 complaints, 30 praise · complaints about their usual ~5 a week
+> "The app makes investment details very easy to understand."
+- **Trading Features** · 33 reviews: 21 complaints, 12 praise · biggest pain · complaints about their usual ~16 a week
+> "After updating the app, the current market price is not moving."
+- **Customer Support** · 20 reviews: 15 complaints, 5 praise · **complaints up 2.5× on their usual ~6 a week**
+> "Support took a long time."
+
+## Three action ideas
+1. **[User Experience]** Keep the clean UI
+2. **[Trading Features]** Fix the price feed
+3. **[Customer Support]** Add live chat
+
+## What users are saying
+- **Praise:** Users like the clear investment details.
+- **Questions and confusion:** Users ask how to turn off intraday.
+
+*Generated 13 Dec 2026, 12:20 UTC by the App Review Analyst Agent · run r*"""
+
+
+def test_parse_current_note_format():
+    n = parse_note(NEW_NOTE, "2026-W50")
+    assert n.summary == "Steady overall mood, but trading complaints are the biggest pain."
+    ux, trd, sup = n.pain_points
+    assert (ux.reviews, ux.complaints, ux.praise, ux.mostly_praise) == (34, 4, 30, True)
+    assert trd.biggest_pain and not ux.biggest_pain and trd.status == "normal"
+    assert sup.status == "spike" and sup.action == "Add live chat"
+    assert trd.quote.startswith("After updating the app")
+    assert n.users_praise.startswith("Users like") and n.users_ask.startswith("Users ask")
+
+
+def test_tracked_problems_per_100_reviews_and_verdicts():
+    from dashboard.pulse_data import tracked_problems
+    weeks = [f"2026-W{n:02d}" for n in range(30, 42)]
+    reviews = {w: 200 for w in weeks}
+    reviews["2026-W40"] = 400  # a busy week: twice the reviews
+    support = {w: 20 for w in weeks}
+    support["2026-W40"] = 40   # complaints double, but so did all reviews: same rate
+    trading = {w: (20 if w < "2026-W36" else 10) for w in weeks}
+    actions = [
+        {"iso_week": "2026-W33", "theme": "Support", "action": "Add chat", "flagged": True},
+        {"iso_week": "2026-W41", "theme": "Support", "action": "Hire agents", "flagged": True},
+        {"iso_week": "2026-W33", "theme": "Trading", "action": "Fix feed", "flagged": True},
+        {"iso_week": "2026-W41", "theme": "Investing", "action": "Keep SIP UI", "flagged": False},
+        {"iso_week": "2026-W40", "theme": "Charts", "action": "Speed up", "flagged": True},
+    ]
+    out = {t.theme: t for t in tracked_problems(
+        actions, {"Support": support, "Trading": trading, "Charts": {w: 5 for w in weeks}},
+        reviews, set(weeks), "2026-W41")}
+    assert "Investing" not in out  # praise-led suggestion, not a problem
+    assert out["Support"].verdict == "Unchanged" and out["Support"].needs_attention
+    assert out["Support"].latest_action == "Hire agents" and len(out["Support"].flagged_weeks) == 2
+    assert out["Trading"].verdict == "Improving" and round(out["Trading"].before) == 10 and round(out["Trading"].recent, 2) == 4.38
+    assert out["Charts"].verdict == "Too early to tell"
