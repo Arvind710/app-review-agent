@@ -1,0 +1,65 @@
+name: Backfill past weeks (temporary)
+# Fills 2026-W29..W49 for the dashboard, a few weeks a day inside the Groq
+# free-plan token budget. Analyse-only: no Doc entries, no email drafts.
+# Delete this workflow once the summary says "Still to fill: 0".
+"on":
+  schedule:
+    - cron: '0 12 * * *'   # daily 12:00 UTC, well after the Monday 06:00 weekly run
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Same group as the weekly run: the two share one pipeline DB and never overlap.
+concurrency:
+  group: weekly-pulse
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      # Same cache as the weekly run, so filled weeks feed future baselines.
+      - name: Restore pipeline DB from cache
+        uses: actions/cache@v4
+        with:
+          path: app_review_insights.db
+          key: review-db-${{ github.run_id }}
+          restore-keys: |
+            review-db-
+
+      - name: Seed DB from snapshot if cache is empty
+        run: test -f app_review_insights.db || cp data/dashboard_snapshot.db app_review_insights.db
+
+      - name: Fill the next weeks
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          MCP_API_KEY: ${{ secrets.MCP_API_KEY }}
+          RECIPIENT_EMAIL: ${{ secrets.RECIPIENT_EMAIL }}
+        run: uv run python scripts/backfill.py --from 2026-W29 --to 2026-W49
+
+      - name: Refresh dashboard tables
+        run: uv run python -m dashboard.postrun
+
+      - name: Rebuild public dashboard snapshot
+        run: uv run python scripts/make_snapshot.py
+
+      - name: Commit snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/dashboard_snapshot.db
+          git diff --cached --quiet && exit 0
+          git commit -m "data: backfill snapshot $(date -u +%F)"
+          git pull --rebase
+          git push
