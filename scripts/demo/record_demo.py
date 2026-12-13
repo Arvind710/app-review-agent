@@ -217,12 +217,47 @@ def story(d: Demo, base: str, week: str):
     d.mark("end")
 
 
+def make_poster(mp4: Path, at: float):
+    """README thumbnail: a frame from the tour with a play button and its length."""
+    from PIL import Image, ImageDraw, ImageFont
+    frame = OUT / "_frame.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{at}", "-i", str(mp4), "-frames:v", "1",
+                    str(frame)], check=True)
+    seconds = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
+                                    "csv=p=0", str(mp4)], capture_output=True, text=True, check=True).stdout)
+    img = Image.open(frame).convert("RGBA")
+    shade = Image.new("RGBA", img.size, (15, 15, 15, 70))
+    img = Image.alpha_composite(img, shade)
+    d = ImageDraw.Draw(img)
+    cx, cy, r = img.width // 2, img.height // 2, 62
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(255, 255, 255, 240))
+    d.polygon([(cx - 20, cy - 30), (cx - 20, cy + 30), (cx + 32, cy)], fill=(35, 131, 226, 255))
+    try:
+        font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 30)
+    except OSError:
+        font = ImageFont.load_default()
+    label = f"Watch the {round(seconds)}-second demo"
+    w = d.textlength(label, font=font)
+    pad = 16
+    box = [cx - w / 2 - pad, cy + r + 24, cx + w / 2 + pad, cy + r + 24 + 30 + 2 * pad - 6]
+    d.rounded_rectangle(box, radius=10, fill=(255, 255, 255, 240))
+    d.text((cx - w / 2, cy + r + 24 + pad - 3), label, font=font, fill=(55, 53, 47, 255))
+    img.convert("RGB").resize((img.width * 2 // 3, img.height * 2 // 3), Image.LANCZOS).save(
+        OUT / "poster.jpg", quality=88)
+    frame.unlink()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--week", default="2026-W48")
     ap.add_argument("--base", default="http://localhost:8501")
+    ap.add_argument("--poster-at", type=float, default=13.0, help="Second of the video used for the thumbnail")
+    ap.add_argument("--poster-only", action="store_true", help="Only remake the thumbnail from docs/demo/demo.mp4")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    if args.poster_only:
+        make_poster(OUT / "demo.mp4", at=args.poster_at)
+        return
     tmp = Path(tempfile.mkdtemp())
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -257,8 +292,7 @@ def main():
                     "-vf", f"select='{expr}',setpts=N/FRAME_RATE/TB,fps=30,format=yuv420p",
                     "-c:v", "libx264", "-preset", "slow", "-crf", "22",
                     "-movflags", "+faststart", "-an", str(mp4)], check=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "2.0", "-i", str(mp4), "-frames:v", "1",
-                    "-q:v", "3", str(OUT / "poster.jpg")], check=True)
+    make_poster(mp4, at=args.poster_at)
     shutil.rmtree(tmp, ignore_errors=True)
     print(f"wrote {mp4} and poster.jpg")
 
