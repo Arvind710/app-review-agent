@@ -1,10 +1,11 @@
 name: Backfill past weeks (temporary)
-# Fills 2026-W29..W49 for the dashboard, a few weeks a day inside the Groq
-# free-plan token budget. Analyse-only: no Doc entries, no email drafts.
-# Delete this workflow once the summary says "Still to fill: 0".
+# Fills 2026-W23..W49 for the dashboard (Claude Sonnet 5.5; ~$1-2 in all).
+# Started by hand right after the push (workflow_dispatch); the daily schedule
+# only resumes it if a run stops early. Analyse-only: no Doc entries, no email
+# drafts. Delete this workflow once the summary says "Still to fill: 0".
 "on":
   schedule:
-    - cron: '0 12 * * *'   # daily 12:00 UTC, well after the Monday 06:00 weekly run
+    - cron: '0 12 * * *'   # fallback: resumes daily at 12:00 UTC if a run stopped early
   workflow_dispatch:
 
 permissions:
@@ -18,7 +19,7 @@ concurrency:
 jobs:
   backfill:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
