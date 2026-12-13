@@ -1,0 +1,902 @@
+{
+ "c3b40417-74b0-4f1c-94da-26f9197a7504": {
+  "n": 0,
+  "theme_right": "Unsure",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "a22008d5-12f9-4e2e-b1f0-4f0ef65b5e22": {
+  "n": 1,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "f3810b75-fcff-411d-81a0-0e4dc6a3b319": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "14831657347": {
+  "n": 3,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "63a97d32-0ea9-4fb1-b89f-fd6e8eb6d55b": {
+  "n": 4,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "f01afb53-cbb5-4983-a993-c849887af40e": {
+  "n": 5,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "4d863bb5-d9c0-433a-a440-05854030e8df": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "deda09e5-9db8-4a9a-b72c-66c48f1db49d": {
+  "n": 7,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "6483c5f1-4834-44ea-a9c8-94482c03af27": {
+  "n": 8,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "1296c6ea-cf28-4c72-a8de-25b4d037be02": {
+  "n": 9,
+  "theme_right": "No",
+  "right_theme": "Payments & Withdrawals",
+  "pain_point_right": "n/a"
+ },
+ "f051cd0a-5eb7-4ade-bad1-3c4d30c5c1ca": {
+  "n": 0,
+  "theme_right": "No",
+  "right_theme": "Overall Satisfaction",
+  "pain_point_right": "n/a"
+ },
+ "14661919975": {
+  "n": 1,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "e409c135-00ca-40cf-88fa-e51637b2446b": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "43e16d8b-5ea4-49b3-8f06-08a85b4fbc6e": {
+  "n": 3,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "172f6fe2-afa3-4454-86ef-554893865112": {
+  "n": 4,
+  "theme_right": "No",
+  "right_theme": "App Performance",
+  "pain_point_right": "Yes"
+ },
+ "fb4ed3b0-9e61-454f-aed4-ffd70d92d078": {
+  "n": 5,
+  "theme_right": "Unsure",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "b7267afb-1c61-496a-9fb1-03e77110418e": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "ccc1fbba-6903-4767-9345-51a0d377cd9d": {
+  "n": 7,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "5677ac1b-6c8e-4869-ba19-2a3eb3955802": {
+  "n": 8,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "921ca7ce-7869-4298-868b-33e961c373b0": {
+  "n": 9,
+  "theme_right": "Unsure",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "72cf157f-ae5f-4126-a177-fc85f2175079": {
+  "n": 0,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "d0107ca5-0e76-4667-bbd5-e9f4a70f564a": {
+  "n": 1,
+  "theme_right": "Unsure",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "739b8d16-c14b-4bb2-bcff-ef366595b99e": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "76f01a1a-5996-4c56-b600-04d878fdf38e": {
+  "n": 3,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "323c0f9e-d97f-4221-892c-1d003846376f": {
+  "n": 4,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "2626dc93-c69b-476c-970e-2405562b8d77": {
+  "n": 5,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "63341e57-4e7f-482c-bbf2-f66d000ea793": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "9d86f4db-be72-48aa-9aa9-77c03f935346": {
+  "n": 7,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "cc4b01c1-1450-4e5a-9701-7eb94bf54f61": {
+  "n": 8,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "3a3fae8c-a157-4494-bf22-08287e9621ce": {
+  "n": 9,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "851acc27-bb57-4f2a-9d0a-df69f4a36bfe": {
+  "n": 0,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "2437c7c9-d1e7-4812-a6f8-355a4d17ddff": {
+  "n": 1,
+  "theme_right": "No",
+  "right_theme": "Overall Satisfaction",
+  "pain_point_right": "n/a"
+ },
+ "5be873b4-84b1-4ffd-ad8e-8b8b773539c8": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "3b56299c-9553-49ab-b35e-9c1694d3b47e": {
+  "n": 3,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "592ddf97-62b4-4608-af29-051e7f996092": {
+  "n": 4,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "54abbf58-6b91-4dd7-b20a-61810b58fdff": {
+  "n": 5,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "295d1e5b-ff60-4b69-b90f-3d576f0c5fb4": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "9cc3ff97-e668-475c-be6a-f80aa332372f": {
+  "n": 7,
+  "theme_right": "No",
+  "right_theme": "App Performance",
+  "pain_point_right": "n/a"
+ },
+ "6bd7f347-180b-4562-862c-83c8f7a1d983": {
+  "n": 8,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "b8292646-757b-4bec-a48b-0ab2342b7b1a": {
+  "n": 9,
+  "theme_right": "No",
+  "right_theme": "Overall Satisfaction",
+  "pain_point_right": "n/a"
+ },
+ "877ff233-32a6-45d3-b429-3f581fdffeeb": {
+  "n": 0,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "No"
+ },
+ "b715def6-132c-46a8-b7fc-c950ac4449c3": {
+  "n": 1,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Unsure"
+ },
+ "f28f7b3e-1f39-4560-8772-fefdedcfa011": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "14848123902": {
+  "n": 3,
+  "theme_right": "No",
+  "right_theme": "Payments & Withdrawals",
+  "pain_point_right": "Yes"
+ },
+ "70a4dd04-f64c-4350-b41e-6425dfe2963c": {
+  "n": 4,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "9a05bc45-344c-4c35-847b-7aea019528aa": {
+  "n": 5,
+  "theme_right": "No",
+  "right_theme": "Trading Features",
+  "pain_point_right": "Yes"
+ },
+ "355b08a8-4dfb-4e1c-a9c8-84e7c7a46700": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "7776bd73-d1f4-46b0-baa2-60b497fe5986": {
+  "n": 7,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "8cc08e8c-4dab-44b5-9627-27e5ae7f6a6d": {
+  "n": 8,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "f14bdd8d-5f0c-4010-bdfc-66d0fa970065": {
+  "n": 9,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "14712400036": {
+  "n": 0,
+  "theme_right": "No",
+  "right_theme": "Trading Features",
+  "pain_point_right": "n/a"
+ },
+ "7bc80a61-e614-4877-9567-f4b6f5f5b51b": {
+  "n": 1,
+  "theme_right": "Unsure",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "5f675ade-b2a4-4399-bbfc-25529cb08c94": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "ddd3ed4f-b618-491b-adbb-b6f5d3fd8820": {
+  "n": 3,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "27995cf1-c55f-4416-a006-e7f916bdb5b5": {
+  "n": 4,
+  "theme_right": "No",
+  "right_theme": "App Performance",
+  "pain_point_right": "Yes"
+ },
+ "fcd4b5ac-80bf-4e60-9e6d-36f5571378d6": {
+  "n": 5,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "1ad8c1c4-eb15-43b3-a42d-a6f707dbd0c8": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "f0e874a7-a4e8-44ab-8860-7195b225c790": {
+  "n": 7,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "f75c2d33-16ab-4ac7-a1e9-0255e2767d65": {
+  "n": 8,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "ff59fb8c-5d46-45f4-9711-133d04391549": {
+  "n": 9,
+  "theme_right": "No",
+  "right_theme": "Payments & Withdrawals",
+  "pain_point_right": "n/a"
+ },
+ "f1c6e168-5484-4ced-9cfc-90eea636dbe8": {
+  "n": 0,
+  "theme_right": "No",
+  "right_theme": "Fees And Charges",
+  "pain_point_right": "Yes"
+ },
+ "7d777f39-4495-4724-9138-13eff7ee6a57": {
+  "n": 1,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "a330870e-8be5-4a69-94c3-c8694049bc31": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "d9dc4de8-d676-48f6-83ef-4a185abe5c6e": {
+  "n": 3,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "14780015685": {
+  "n": 4,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "25460f34-db8a-4888-87d4-05202d8511aa": {
+  "n": 5,
+  "theme_right": "No",
+  "right_theme": "App Performance",
+  "pain_point_right": "Yes"
+ },
+ "58b4ef59-9196-4d39-8d48-5d3cd4e052f0": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "95bfd7b7-9822-4c87-a9d6-3ed24168b7fd": {
+  "n": 7,
+  "theme_right": "No",
+  "right_theme": "Trading Features",
+  "pain_point_right": "n/a"
+ },
+ "f4482aea-bcfc-4637-8f9f-ea87112f4f7c": {
+  "n": 8,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "2c90cd51-7e1a-43ae-a7d9-cea9053d4b92": {
+  "n": 9,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "bebc6bc6-8ab4-4e15-aa39-36a5ff37c55d": {
+  "n": 0,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "5a13df07-fcc1-46a2-a94c-3d0f1fa860ae": {
+  "n": 1,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "8c2fef84-be84-4ad3-b4ad-458f668adbfb": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "357e2284-c2a5-4ed3-9afa-1a51ecb130b2": {
+  "n": 3,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Unsure"
+ },
+ "1054b382-0baa-432c-b681-da0dd1732097": {
+  "n": 4,
+  "theme_right": "No",
+  "right_theme": "Overall Satisfaction",
+  "pain_point_right": "n/a"
+ },
+ "345f283a-19c9-45a1-bcd4-47366e6f9186": {
+  "n": 5,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "3f8b9aeb-8803-4aa9-9c4b-a0c60a44e989": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "9b1fbb4e-e5d3-4bc9-99ce-8ea7bc7be8d8": {
+  "n": 7,
+  "theme_right": "Unsure",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "e5a26b3d-b106-4ef9-96a9-09104f4c74fb": {
+  "n": 8,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "70e03d28-ac91-4cd7-ba93-7ab6e9ff10ae": {
+  "n": 9,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "6a0bccbe-9b9d-4adb-88dc-f46aa93d7811": {
+  "n": 0,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "14830180420": {
+  "n": 1,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "No"
+ },
+ "0e0c9216-468b-4852-a80f-1a07cd198928": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "22d8b384-db26-4f43-9fb7-47a5923a652d": {
+  "n": 3,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "4caac4e2-85ed-4b28-9d06-5aef8927c63d": {
+  "n": 4,
+  "theme_right": "Unsure",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "89599eb3-b2af-4991-9d04-6c89ec62f3e5": {
+  "n": 5,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "4b022ee6-13f6-4f9e-bbd9-3cae2bfcc933": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "d94b0d94-8555-41ba-b22b-4f6b0b724a3c": {
+  "n": 7,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "d318a29f-aefd-49c6-a14a-99bebb181671": {
+  "n": 8,
+  "theme_right": "No",
+  "right_theme": "Overall Satisfaction",
+  "pain_point_right": "n/a"
+ },
+ "e4660aef-953b-45eb-8fff-222ebb3ab6ba": {
+  "n": 9,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "3fcb0fcf-a343-4798-b7f7-667605bc85b8": {
+  "n": 0,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "f028ace8-d8df-4637-a4dd-b558dd9a8c1f": {
+  "n": 1,
+  "theme_right": "Unsure",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "87e68521-819d-4ace-b547-f93420906e7f": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "485addb2-0bfb-4110-bd68-79a424b1d414": {
+  "n": 3,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "14762805554": {
+  "n": 4,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "ab04bb2e-c6c3-464a-adb6-a76745ef2675": {
+  "n": 5,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "5d999ac9-b5cb-4ef7-923a-e02c4c99ef0d": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "14685373512": {
+  "n": 7,
+  "theme_right": "Unsure",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "edd09f14-8816-444c-b255-6e658732b95b": {
+  "n": 8,
+  "theme_right": "No",
+  "right_theme": "Fees And Charges",
+  "pain_point_right": "Yes"
+ },
+ "ae22b1cf-3e99-4836-bc74-aa7f00884678": {
+  "n": 9,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Unsure"
+ },
+ "4b8fa8f9-b5c6-48ee-b737-763aa0a0d41e": {
+  "n": 0,
+  "theme_right": "No",
+  "right_theme": "Customer Support",
+  "pain_point_right": "Yes"
+ },
+ "945f598f-fe00-402f-aed1-472881e42b35": {
+  "n": 1,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "8d467222-5b1f-4553-a2e1-19420b0a2194": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Unsure"
+ },
+ "d88c73ac-13fc-4131-aebf-baf560eb4c68": {
+  "n": 3,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "14823195894": {
+  "n": 4,
+  "theme_right": "No",
+  "right_theme": "App Performance",
+  "pain_point_right": "Yes"
+ },
+ "85344742-707f-4eda-9d83-3e1cfeb714cf": {
+  "n": 5,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "No"
+ },
+ "aa415ee3-c233-4a09-9912-c2a55412b3e0": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "107be3ca-2727-4809-9878-862f26d15537": {
+  "n": 7,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "b8727701-4039-4a0f-b34d-9f5056b20101": {
+  "n": 8,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "31811867-bb62-42ea-bf6a-a8e4b68d0dd1": {
+  "n": 9,
+  "theme_right": "No",
+  "right_theme": "Payments & Withdrawals",
+  "pain_point_right": "n/a"
+ },
+ "effb6c32-636a-47a9-84b3-3ba624c7fdfc": {
+  "n": 0,
+  "theme_right": "No",
+  "right_theme": "Overall Satisfaction",
+  "pain_point_right": "n/a"
+ },
+ "cd911c00-c011-40d5-8afe-fe7a4670bcdd": {
+  "n": 1,
+  "theme_right": "No",
+  "right_theme": "Fees And Charges",
+  "pain_point_right": "n/a"
+ },
+ "65c5d690-9967-468f-9604-b1329c927556": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "f3c80961-8536-4753-b079-b73082e9162e": {
+  "n": 3,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "0caf2064-7f72-4568-b1cd-4d948dc826ad": {
+  "n": 4,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "783efa93-f2c7-4ac1-a25a-b28b830604f3": {
+  "n": 5,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "756bdbe9-e8c7-4385-9aa6-9e3e2b1fd9ec": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "bf5c7e83-2ea3-4183-9c50-8d4d2aa9c570": {
+  "n": 7,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "cbb67a03-b6e7-443e-9b92-18717335550b": {
+  "n": 8,
+  "theme_right": "No",
+  "right_theme": "App Performance",
+  "pain_point_right": "n/a"
+ },
+ "3a9f6613-ec32-4a3f-8344-3e17dd6584e0": {
+  "n": 9,
+  "theme_right": "No",
+  "right_theme": "Overall Satisfaction",
+  "pain_point_right": "n/a"
+ },
+ "472cfaf9-710b-4627-8c9c-43274d56b771": {
+  "n": 0,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "39a92546-1424-4359-9309-d3b4f55a6a99": {
+  "n": 1,
+  "theme_right": "No",
+  "right_theme": "Fees And Charges",
+  "pain_point_right": "Yes"
+ },
+ "d9045abc-49d1-4b4c-b65d-c57795e8efde": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "1279d432-3168-496c-8f5f-f91be5c3909e": {
+  "n": 3,
+  "theme_right": "No",
+  "right_theme": "Overall Satisfaction",
+  "pain_point_right": "n/a"
+ },
+ "81ec769f-be39-444f-afd2-30de54424746": {
+  "n": 4,
+  "theme_right": "No",
+  "right_theme": "App Performance",
+  "pain_point_right": "n/a"
+ },
+ "75bc4336-54f3-4e19-99d9-df6bc9549cd5": {
+  "n": 5,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "772fd865-18b2-4b30-aa04-d5082e072b14": {
+  "n": 6,
+  "theme_right": "No",
+  "right_theme": "Overall Satisfaction",
+  "pain_point_right": "n/a"
+ },
+ "5206b53e-78c8-414a-b379-5fe2c4aefcce": {
+  "n": 7,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "14856812351": {
+  "n": 8,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "df3865ee-4a25-48e8-b466-2329f7bad3e7": {
+  "n": 9,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Unsure"
+ },
+ "e1e5ea90-38cc-4122-ae8d-a6208b7393f3": {
+  "n": 0,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "bfe11c1f-a2fc-4e19-adb1-6c396f4c408c": {
+  "n": 1,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "97c471c8-a3c5-417b-99ab-b6933bf32f6b": {
+  "n": 2,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "a9497c7e-7708-4491-84f9-670e97b8a4b3": {
+  "n": 3,
+  "theme_right": "No",
+  "right_theme": "Overall Satisfaction",
+  "pain_point_right": "n/a"
+ },
+ "736ce8fe-6435-433f-bf71-9d5913b242fc": {
+  "n": 4,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "bb9eff7b-5069-4c76-8fa0-159e3018eaf6": {
+  "n": 5,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "39fbbdc6-6a4a-4de9-8d50-9b4b83c43877": {
+  "n": 6,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "f9513675-a523-413e-974d-94b35075d969": {
+  "n": 7,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Unsure"
+ },
+ "712a64f8-8e15-4d9a-bc5e-91644f88500e": {
+  "n": 8,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "5efebec1-4c78-4cee-aebf-033489a2c584": {
+  "n": 9,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "n/a"
+ },
+ "80f04338-28f6-4c63-835b-84e636d7349b": {
+  "n": 0,
+  "theme_right": "No",
+  "right_theme": "Investment Experience",
+  "pain_point_right": "n/a"
+ },
+ "2561dcad-34df-4335-974b-33ed3370d6eb": {
+  "n": 1,
+  "theme_right": "No",
+  "right_theme": "Trading Features",
+  "pain_point_right": "n/a"
+ },
+ "18d80811-9b5b-49b3-b9a2-b79121fd6f81": {
+  "n": 2,
+  "theme_right": "No",
+  "right_theme": "No theme fits",
+  "pain_point_right": "n/a"
+ },
+ "fa825e16-38b8-4759-a712-65b86790d6ae": {
+  "n": 3,
+  "theme_right": "No",
+  "right_theme": "Overall Satisfaction",
+  "pain_point_right": "n/a"
+ },
+ "14776622269": {
+  "n": 4,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "ba55604b-cb68-47cd-b95a-ebba3c51c386": {
+  "n": 5,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "bc50e28b-d9e8-4bee-b9d3-a71301becec0": {
+  "n": 6,
+  "theme_right": "No",
+  "right_theme": "Overall Satisfaction",
+  "pain_point_right": "n/a"
+ },
+ "4f12c1e2-ea88-4756-9ee0-5b3ca1426d26": {
+  "n": 7,
+  "theme_right": "No",
+  "right_theme": "Fees And Charges",
+  "pain_point_right": "Yes"
+ },
+ "cd26ef19-4568-49cd-8a72-c86913a048b2": {
+  "n": 8,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ },
+ "b6de6e18-31cf-4215-a951-a146bf688407": {
+  "n": 9,
+  "theme_right": "Yes",
+  "right_theme": null,
+  "pain_point_right": "Yes"
+ }
+}

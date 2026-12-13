@@ -1,0 +1,232 @@
+{
+ "sample": 150,
+ "marked_by_person": 50,
+ "judge_agreement": {
+  "all": "35/50",
+  "where_both_decided": "35/43"
+ },
+ "theme_accuracy_weighted": 0.816,
+ "theme_accuracy_unweighted": {
+  "yes": 112,
+  "no": 30,
+  "unsure": 8,
+  "accuracy": 0.789
+ },
+ "theme_accuracy_by_theme": {
+  "Trading Features": {
+   "yes": 9,
+   "no": 6,
+   "unsure": 0,
+   "accuracy": 0.6
+  },
+  "Payments & Withdrawals": {
+   "yes": 9,
+   "no": 6,
+   "unsure": 0,
+   "accuracy": 0.6
+  },
+  "Unthemed": {
+   "yes": 9,
+   "no": 5,
+   "unsure": 1,
+   "accuracy": 0.643
+  },
+  "Account Statements": {
+   "yes": 8,
+   "no": 4,
+   "unsure": 3,
+   "accuracy": 0.667
+  },
+  "Customer Support": {
+   "yes": 11,
+   "no": 3,
+   "unsure": 1,
+   "accuracy": 0.786
+  },
+  "Investment Experience": {
+   "yes": 11,
+   "no": 3,
+   "unsure": 1,
+   "accuracy": 0.786
+  },
+  "User Experience": {
+   "yes": 13,
+   "no": 2,
+   "unsure": 0,
+   "accuracy": 0.867
+  },
+  "Fees And Charges": {
+   "yes": 14,
+   "no": 1,
+   "unsure": 0,
+   "accuracy": 0.933
+  },
+  "App Performance": {
+   "yes": 13,
+   "no": 0,
+   "unsure": 2,
+   "accuracy": 1.0
+  },
+  "Overall Satisfaction": {
+   "yes": 15,
+   "no": 0,
+   "unsure": 0,
+   "accuracy": 1.0
+  }
+ },
+ "pain_point_precision": {
+  "yes": 52,
+  "no": 3,
+  "unsure": 4,
+  "accuracy": 0.945
+ },
+ "top_confusions": [
+  {
+   "agent": "Unthemed",
+   "should_be": "Overall Satisfaction",
+   "n": 4
+  },
+  {
+   "agent": "Payments & Withdrawals",
+   "should_be": "App Performance",
+   "n": 4
+  },
+  {
+   "agent": "Trading Features",
+   "should_be": "App Performance",
+   "n": 3
+  },
+  {
+   "agent": "Customer Support",
+   "should_be": "Overall Satisfaction",
+   "n": 2
+  },
+  {
+   "agent": "Unthemed",
+   "should_be": "Payments & Withdrawals",
+   "n": 1
+  },
+  {
+   "agent": "User Experience",
+   "should_be": "App Performance",
+   "n": 1
+  },
+  {
+   "agent": "Investment Experience",
+   "should_be": "Payments & Withdrawals",
+   "n": 1
+  },
+  {
+   "agent": "Payments & Withdrawals",
+   "should_be": "Trading Features",
+   "n": 1
+  }
+ ],
+ "judge_disagreements": [
+  {
+   "review": "Personally I feel, groww is one of the revolutionary inventions (Zerodha too) for retail investors.",
+   "agent_theme": "User Experience",
+   "person": "Yes",
+   "claude": "No",
+   "claude_theme": "Overall Satisfaction"
+  },
+  {
+   "review": "can't remove list of UPI id while applying for ipo",
+   "agent_theme": "Payments & Withdrawals",
+   "person": "Yes",
+   "claude": "Unsure",
+   "claude_theme": null
+  },
+  {
+   "review": "Paperwork and everything is very fast and you can create account DDPI fast too.The only thing that I was concerned of was that I had a 118 rupee negative balanc",
+   "agent_theme": "Account Statements",
+   "person": "Yes",
+   "claude": "Unsure",
+   "claude_theme": null
+  },
+  {
+   "review": "mast mast hai aapka chij",
+   "agent_theme": "Unthemed",
+   "person": "Unsure",
+   "claude": "No",
+   "claude_theme": "Overall Satisfaction"
+  },
+  {
+   "review": "horrible app, amar sl deoya chilo 240 e candle r lower hocche 243.70 tar por o sl hunt hoyeche, customer service khub baje ph korlam ora puro deny kore gache r ",
+   "agent_theme": "Customer Support",
+   "person": "Unsure",
+   "claude": "Yes",
+   "claude_theme": null
+  },
+  {
+   "review": "I invested three or four years ago and have been trying to withdraw my funds for the last two years, but [REDACTED_NAME] do so. [REDACTED_NAME] it's not possibl",
+   "agent_theme": "Account Statements",
+   "person": "No",
+   "claude": "Unsure",
+   "claude_theme": null
+  },
+  {
+   "review": "today morning I have deposited some amount for muhurat trading.but not showing in my account. I have raised the query no solution is provided.the simple solutio",
+   "agent_theme": "Account Statements",
+   "person": "Yes",
+   "claude": "No",
+   "claude_theme": "Payments & Withdrawals"
+  },
+  {
+   "review": "third quality app ... I just downloaded it to see market position... and I also don't want to create account... but they force people to create account and ask ",
+   "agent_theme": "Account Statements",
+   "person": "No",
+   "claude": "Yes",
+   "claude_theme": null
+  },
+  {
+   "review": "it is like our vault",
+   "agent_theme": "Unthemed",
+   "person": "Yes",
+   "claude": "Unsure",
+   "claude_theme": null
+  },
+  {
+   "review": "no 1 app for investment",
+   "agent_theme": "Investment Experience",
+   "person": "Yes",
+   "claude": "No",
+   "claude_theme": "Overall Satisfaction"
+  },
+  {
+   "review": "My experience with Groww has been extremely disappointing. They deduct small amounts from customers' accounts, seemingly hoping that people won't notice these m",
+   "agent_theme": "Customer Support",
+   "person": "Yes",
+   "claude": "No",
+   "claude_theme": "Fees And Charges"
+  },
+  {
+   "review": "not trust for this broker",
+   "agent_theme": "Unthemed",
+   "person": "Yes",
+   "claude": "No",
+   "claude_theme": "Overall Satisfaction"
+  },
+  {
+   "review": "Guys dont use this GROWW.. I APPLIED ALMOST 20 IPO BUT STILL NO ONE ALLOCATE TO ME GUYS THIS APP IS FAKE SO DO NOT USE THIS USE ZERODHA GUYS",
+   "agent_theme": "Investment Experience",
+   "person": "Yes",
+   "claude": "No",
+   "claude_theme": "Trading Features"
+  },
+  {
+   "review": "The worst app i would suggest for trading. Not even sync with the market and the orders are not placed correctly when trying to place. Every time it is lagging.",
+   "agent_theme": "Trading Features",
+   "person": "No",
+   "claude": "Yes",
+   "claude_theme": null
+  },
+  {
+   "review": "Very nice and Every Problem-solving",
+   "agent_theme": "App Performance",
+   "person": "Unsure",
+   "claude": "No",
+   "claude_theme": "Overall Satisfaction"
+  }
+ ]
+}
