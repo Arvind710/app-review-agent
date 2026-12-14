@@ -1,3 +1,4 @@
+import json
 import logging
 import asyncio
 
@@ -69,6 +70,19 @@ class McpHttpDocsClient:
         return result_text.strip()
 
 
+def draft_id_of(reply: str) -> str:
+    """The draft id from the server's reply, which is JSON like
+    {"draft_id": "r-123", "message": "..."}; a plain id is returned as is."""
+    text = (reply or "").strip()
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text
+    if isinstance(data, dict) and data.get("draft_id"):
+        return str(data["draft_id"])
+    return text
+
+
 class McpHttpGmailClient:
     def __init__(self, endpoint: str, api_key: str):
         self.client = McpHttpClient(endpoint, api_key)
@@ -77,11 +91,12 @@ class McpHttpGmailClient:
         logger.info(f"Calling MCP to create Gmail draft to {to}")
         # The MCP expects `to` to be a list of strings
         result_text = self.client._call_tool("gmail_draft_email", {"subject": subject, "body": body, "to": [to]})
-        return result_text.strip()
+        return draft_id_of(result_text)
 
     def update_draft(self, draft_id: str, subject: str, body: str, to: str) -> None:
         """Refresh this week's draft. If the MCP server has no update tool,
         fall back to creating a fresh draft (draft-only either way — C-10)."""
+        draft_id = draft_id_of(draft_id)  # ids saved before the fix are the server's whole reply
         logger.info(f"Calling MCP to update Gmail draft {draft_id}")
         try:
             self.client._call_tool(

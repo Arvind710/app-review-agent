@@ -141,3 +141,10 @@ def test_render_and_email_link_the_dashboard_week():
     from app_review_insights.summarize.render import dashboard_week_url
     assert dashboard_week_url("https://x.streamlit.app/", "2026-W50") == "https://x.streamlit.app/?week=2026-W50"
     assert dashboard_week_url(None, "2026-W50") is None
+
+
+def test_draft_id_is_read_from_the_server_reply():
+    from app_review_insights.publish.mcp_http_client import draft_id_of
+    assert draft_id_of('{\n  "draft_id": "r-398",\n  "message": "Draft created successfully."\n}') == "r-398"
+    assert draft_id_of("r-398") == "r-398"
+    assert draft_id_of('  r-398 \n') == "r-398"
