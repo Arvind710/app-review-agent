@@ -2,7 +2,7 @@
 
 Two cuts, recorded by the same script:
 
-- **[Highlights](https://arvind710.github.io/app-review-agent/demo/highlights.mp4)** (54 s): the README thumbnail. What it is, one week's verdict and pain points, the reviews behind a count, a new problem, a tested pattern, the problem tracker and delivery.
+- **[Highlights](https://arvind710.github.io/app-review-agent/demo/highlights.mp4)** (59 s): the README thumbnail. What it is and who it helps, the weekly pulse in its Google Doc, then a click through to the dashboard: pain points, the reviews behind a count, a new problem, trends (complaints and rating, themes, a tested pattern, versions) and the problem tracker.
 - **[Full tour](https://arvind710.github.io/app-review-agent/demo/full-tour.mp4)** (2:24): every page, for someone who will use the dashboard.
 
 [![Watch the highlights](demo/poster.jpg)](https://arvind710.github.io/app-review-agent/demo/highlights.mp4)
