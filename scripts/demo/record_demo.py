@@ -1,11 +1,10 @@
-"""Record the demos: a short highlights cut and a two-minute guided tour of the
+"""Record the one-minute demo: the pulse Doc, then a guided walk through the
 dashboard, driven by a browser, with a visible cursor and numbered pop-ups.
 
     # 1. Serve the dashboard on the public snapshot
     DASHBOARD_DB=data/dashboard_snapshot.db uv run streamlit run dashboard/app.py --server.port 8501
-    # 2. Record the ~50 s highlights (README thumbnail) and the full two-minute tour
-    uv run --with playwright==1.49.1 --with numpy python scripts/demo/record_demo.py --cut highlights
-    uv run --with playwright==1.49.1 --with numpy python scripts/demo/record_demo.py --cut full
+    # 2. Record (writes docs/demo/demo.mp4 and docs/demo/poster.jpg)
+    uv run --with playwright==1.49.1 --with numpy python scripts/demo/record_demo.py
 
 Needs ffmpeg and a Playwright Chromium (`uv run --with playwright==1.49.1 playwright install chromium`).
 """
@@ -45,9 +44,6 @@ HELPERS = """
     #demo-card h1 {font-size:44px;font-weight:700;margin:0 0 14px}
     #demo-card p {font-size:20px;color:#55534E;margin:6px 0;max-width:900px;line-height:1.45}
     #demo-card .s {font-size:16px;color:#787774;margin-top:26px}
-    #demo-card ul {font-size:21px;color:#55534E;text-align:left;margin:8px 0 0;padding-left:22px;line-height:1.55;max-width:880px}
-    #demo-card li {margin:0 0 12px}
-    #demo-card li b {color:#37352F}
     #demo-cursor {position:fixed;z-index:2147483647;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;
       background:rgba(30,30,30,.78);border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none;
       transition:left .7s cubic-bezier(.4,0,.2,1),top .7s cubic-bezier(.4,0,.2,1),transform .15s ease}
@@ -109,15 +105,6 @@ HELPERS = """
   window.demoClick = (x, y) => { const c = el('demo-cursor'); c.classList.add('down');
     const r = document.createElement('div'); r.className = 'demo-ripple'; r.style.left = x + 'px'; r.style.top = y + 'px';
     document.body.appendChild(r); setTimeout(() => { c.classList.remove('down'); r.remove(); }, 600); };
-  window.demoCardList = (title, lead, items, small) => { install(); const c = el('demo-card');
-    const ul = document.createElement('ul'); items.forEach(i => { const li = mk('li', '', '');
-      const m = i.match(/^<b>(.*?)<\\/b>(.*)$/);
-      if (m) { li.appendChild(mk('b', '', m[1])); li.appendChild(document.createTextNode(m[2])); }
-      else li.textContent = i;
-      ul.appendChild(li); });
-    c.replaceChildren(mk('h1', '', title), ...(lead ? [mk('p', '', lead)] : []), ul, mk('div', 's', small));
-    c.style.setProperty('background', '#ffffff', 'important');
-    requestAnimationFrame(() => c.classList.add('on')); };
   window.demoCardOff = () => { const c = document.getElementById('demo-card'); if (c) c.classList.remove('on'); };
 })();
 """
@@ -183,7 +170,7 @@ def card(page, lines, small):
     page.evaluate("([l, s]) => demoCard('📊 App Review Pulse', l, s)", [lines, small])
 
 
-def story_highlights(d: Demo, base: str, week: str):
+def story(d: Demo, base: str, week: str):
     """Under a minute: what it is, the weekly pulse, and what the dashboard answers."""
     d.total = 9
     p = d.page
@@ -313,183 +300,6 @@ def story_highlights(d: Demo, base: str, week: str):
     d.wait(2.7)
 
 
-def story_full(d: Demo, base: str, week: str):
-    d.total = 17
-    p = d.page
-    side = p.locator("[data-testid='stSidebar']")
-    main = p.locator("[data-testid='stMain']")
-
-    def go(page_name, wait_for):
-        d.click(side.get_by_text(page_name, exact=True))
-        d.cut()
-        wait_for.wait_for(timeout=30_000)
-        d.wait(1.2)
-        d.resume()
-
-    p.evaluate("window.name = 'demo-cut'")
-    p.goto(f"{base}/?week={week}")
-    d.ready("Top 3 pain points")
-    d.place_cursor()
-
-    # ── Opening: what it is and why it matters (about 15 s)
-    card(p, ["Every Monday morning, an AI agent reads the past week's App Store and Play Store reviews "
-             "of Groww and turns them into a one-page pulse, published to a Google Doc and emailed to the team."],
-         "A two-minute tour")
-    d.wait(0.8)
-    d.resume()
-    d.wait(4.5)
-    p.evaluate("""demoCardList('Why it matters',
-      'About 200 reviews arrive every week. Nobody reads them all, so problems surface late, often after the rating drops.',
-      ['The pulse names the week\u2019s problems, how many users hit each, and what to do',
-       'Every number traces back to the reviews behind it',
-       'Checked against hand-labelled reviews: themes 79% right, pain points 95%'],
-      'Here is where to find each answer.')""")
-    d.wait(7.5)
-    p.evaluate("demoCardOff()")
-    d.wait(0.7)
-
-    # ── This week
-    d.move(side.locator("[data-testid='stSelectbox']"))
-    d.show(side.locator("[data-testid='stSelectbox']"), "This week", "Start with the week",
-           "A new pulse arrives every Monday. Pick any past week here; every page follows your pick.", 4.5)
-
-    headline = main.locator("h3").first
-    d.move(headline, 0.15)
-    d.show(headline, "This week", "The verdict, in one line",
-           "Compared with the last 12 weeks, not last week's noise. Then what stands out: a spike, "
-           "a genuinely new problem, or nothing new.", 5.5)
-
-    tip = main.locator("[data-testid='stTooltipHoverTarget']").nth(2)
-    d.move(tip)
-    d.wait(0.6)
-    metrics = main.locator("[data-testid='stMetric']")
-    b0, b2 = metrics.nth(0).bounding_box(), metrics.nth(2).bounding_box()
-    row = {"x": b0["x"], "y": b0["y"], "width": b2["x"] + b2["width"] - b0["x"], "height": b0["height"]}
-    d.show(metrics.first, "This week", "Numbers with their context",
-           "41% complaints, usually 42%: the grey note is the usual level. Hover any \u24d8 to see how a number is worked out.",
-           5.2, box=row)
-
-    section = main.get_by_text("Top 3 pain points", exact=True).first
-    d.scroll_to(section)
-    first = main.locator("[data-testid='stVerticalBlock']").filter(has_text="Next step:").filter(
-        has_text="1. Brokerage").last
-    d.move(first, 0.3, 0.2)
-    d.show(first, "This week", "What to fix: specific problems",
-           "Not \u201cFees\u201d but \u201cbrokerage and charges too high\u201d: counted, with a word-for-word "
-           "quote and a suggested next step.", 5.5)
-
-    # ── Evidence
-    btn = main.get_by_role("button", name="Read these").first
-    d.show(btn, "Evidence", "Every number opens its reviews",
-           "The count is not a guess: one click shows exactly the reviews behind it.", 3.6)
-    d.click(btn)
-    d.cut()
-    p.get_by_role("heading", name="Reviews", exact=True).wait_for(timeout=30_000)
-    d.wait(1.0)
-    d.resume()
-    behind = main.get_by_text("reviews behind", exact=False).first
-    d.move(behind, 0.2)
-    d.show(main.locator("[data-testid='stMarkdownContainer']").filter(has_text="reviews behind").first,
-           "Evidence", "The 10 reviews behind it",
-           "Word for word, with stars, store, date and app version. Names and account numbers are removed.", 4.6)
-    d.click(main.get_by_role("button", name="Show all reviews instead"))
-    d.wait(1.6)
-    filters = main.locator("[data-testid='stHorizontalBlock']").first
-    d.show(filters, "Evidence", "Or browse everything",
-           "Filter by week, theme, complaints or praise, and app version.", 4.0)
-
-    # ── Another week
-    d.click(side.locator("[data-testid='stSelectbox']"))
-    d.wait(0.5)
-    d.click(p.get_by_role("option", name="26 Oct – 1 Nov 2026"))
-    d.wait(1.2)
-    go("This week", main.get_by_text("Top 3 pain points", exact=True).first)
-    headline = main.locator("h3").first
-    d.move(headline, 0.15)
-    d.show(headline, "Another week", "When something is genuinely new",
-           "26 Oct: a problem absent from the previous 4 weeks leads the pulse, so it is seen the week it appears.", 5.5)
-
-    saying = main.get_by_text("What users are saying", exact=True).first
-    d.scroll_to(saying)
-    say_block = saying.locator("xpath=ancestor::*[@data-testid='stVerticalBlock'][1]")
-    d.show(saying, "Another week", "For support and messaging",
-           "What users praise, and what they ask about or misunderstand, each with its reviews.", 4.5,
-           box=_union(saying, main.get_by_text("They ask or are confused about").first))
-    del say_block
-
-    # ── Trends
-    go("Trends", main.get_by_role("heading", name="Themes over time"))
-    top = main.locator("h2").first
-    d.move(top, 0.2)
-    d.show(main.locator("[data-testid='stPlotlyChart']").first, "Trends", "Better or worse over time?",
-           "Complaints as a share of each week's reviews, against their usual level.", 4.3)
-
-    themes = main.get_by_role("heading", name="Themes over time")
-    d.scroll_to(themes)
-    chart = themes.locator("xpath=following::*[@data-testid='stPlotlyChart'][1]")
-    d.move(chart, 0.6, 0.4)
-    d.show(chart, "Trends", "Which themes are moving",
-           "Opens on the themes that rose, fell or spiked most. Shares, not counts, because review volume changed.", 5.5)
-    toggle = main.locator("[data-testid='stButtonGroup']").get_by_text("Reviews", exact=True)
-    d.click(toggle)
-    d.wait(1.0)
-    d.show(main.locator("[data-testid='stButtonGroup']").first, "Trends", "Complaints or all reviews",
-           "Switch views; the themes you picked stay picked.", 3.8)
-
-    numbers = main.get_by_role("heading", name="What the numbers say")
-    d.scroll_to(numbers)
-    finding = main.get_by_text("Complaints are higher while", exact=False).first.locator(
-        "xpath=ancestor::*[@data-testid='stMarkdownContainer'][1]")
-    d.move(finding, 0.3)
-    d.show(finding, "Patterns", "Patterns, tested for chance",
-           "Complaints run 46% in market hours, 36% otherwise. Only results that pass a significance test, "
-           "corrected for the number of tests, are shown.", 6.0)
-    cost = main.get_by_text("cost the rating the most", exact=False).first.locator(
-        "xpath=ancestor::*[@data-testid='stMarkdownContainer'][1]")
-    d.scroll_to(cost, "center")
-    d.show(cost, "Patterns", "Which problems cost the most stars",
-           "How often a complaint comes up times how harsh it is: what is worth fixing first.", 4.8)
-
-    versions = main.get_by_role("heading", name="App versions")
-    d.scroll_to(versions)
-    verdict = versions.locator("xpath=following::h3[1]")
-    d.move(verdict, 0.2)
-    d.show(verdict, "Releases", "Did a release cause it?",
-           "Each version in real use, compared on complaints. Below, pick one version to see what its users raised.", 5.2)
-
-    # ── Problem tracker
-    go("Problem tracker", main.get_by_text("the pulse flagged", exact=False).first)
-    head = main.get_by_text("the pulse flagged", exact=False).first
-    d.move(head, 0.2)
-    d.show(main.get_by_text("Needs attention:", exact=False).first.locator("xpath=ancestor::*[@data-testid='stMarkdownContainer'][1]"),
-           "Follow-up", "Are flagged problems going away?",
-           "Each problem's complaints now, against the 4 weeks before it was first flagged. "
-           "Still flagged and not improving means needs attention.", 6.2,
-           box=_union(head, main.get_by_text("Needs attention:", exact=False).first))
-
-    # ── Delivery
-    d.cut()
-    p.goto(DOC_URL)
-    p.wait_for_timeout(6000)
-    d.resume()
-    p.evaluate("demoTotal = %d" % d.total)
-    d.place_cursor()
-    page_box = p.locator(".kix-page-paginated").first.bounding_box() or {"x": 360, "y": 160, "width": 680}
-    box = {"x": page_box["x"], "y": max(page_box["y"], 110), "width": page_box["width"], "height": 380}
-    d.step += 1
-    p.evaluate("([b, s, k, t, d]) => demoShow(b, s, k, t, d)",
-               [box, d.step, "Delivery", "Sent automatically every Monday",
-                "At 11:30 IST the pulse is added to this Doc and emailed to the team, linking back to the "
-                "dashboard. Nobody has to run anything."])
-    d.wait(5.0)
-    p.evaluate("demoHide()")
-
-    card(p, ["Themes right 79% and pain points 95% of the time on hand-checked reviews.",
-             "Runs itself every Monday, for a few cents a week."],
-         "github.com/Arvind710/app-review-agent")
-    d.wait(3.8)
-
-
 def doc_link_point(page):
     """Where the Doc's "Open the dashboard" link is drawn. Docs paints text on a canvas,
     so look for the link blue in the top of the page."""
@@ -583,22 +393,17 @@ def make_poster(mp4: Path, at: float):
     frame.unlink()
 
 
-CUTS = {"highlights": (story_highlights, "highlights.mp4"), "full": (story_full, "full-tour.mp4")}
-
-
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cut", choices=list(CUTS), default="highlights")
     ap.add_argument("--week", default="2026-W48")
     ap.add_argument("--base", default="http://localhost:8501")
-    ap.add_argument("--poster-at", type=float, default=16.0, help="Second of the highlights used for the thumbnail")
-    ap.add_argument("--poster-only", action="store_true", help="Only remake the thumbnail from the highlights")
+    ap.add_argument("--poster-at", type=float, default=16.0, help="Second of the video used for the thumbnail")
+    ap.add_argument("--poster-only", action="store_true", help="Only remake the thumbnail from docs/demo/demo.mp4")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if args.poster_only:
-        make_poster(OUT / CUTS["highlights"][1], at=args.poster_at)
+        make_poster(OUT / "demo.mp4", at=args.poster_at)
         return
-    story, name = CUTS[args.cut]
     tmp = Path(tempfile.mkdtemp())
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -612,10 +417,9 @@ def main():
         video = page.video.path()
         ctx.close()
         browser.close()
-    mp4 = OUT / name
+    mp4 = OUT / "demo.mp4"
     cut_marker_frames(Path(video), mp4)
-    if args.cut == "highlights":
-        make_poster(mp4, at=args.poster_at)
+    make_poster(mp4, at=args.poster_at)
     shutil.rmtree(tmp, ignore_errors=True)
     print(f"wrote {mp4}")
 

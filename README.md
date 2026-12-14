@@ -4,9 +4,7 @@
 
 **Live dashboard:** [groww-app-review-analyst-agent.streamlit.app](https://groww-app-review-analyst-agent.streamlit.app) · **Weekly pulse:** [Google Doc](https://docs.google.com/document/d/19_GAxeHcMSgWSvopYUb6wqC1Ni5jALdL_s3N5rPJSQo/edit) · **Label quality:** [evaluation](docs/eval.md)
 
-[![Watch the one-minute demo](docs/demo/poster.jpg)](https://arvind710.github.io/app-review-agent/demo/highlights.mp4)
-
-Want the details? Watch the [full two-minute tour](https://arvind710.github.io/app-review-agent/demo/full-tour.mp4) of every page.
+[![Watch the one-minute demo](docs/demo/poster.jpg)](https://arvind710.github.io/app-review-agent/demo/demo.mp4)
 
 ## The problem
 
