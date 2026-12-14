@@ -1,4 +1,5 @@
 import typer
+from app_review_insights.publish.idempotency import already_delivered
 import logging
 import sys
 import uuid
@@ -47,7 +48,8 @@ class DummyGmailClient(GmailClient):
 def run(
     dry_run: bool = typer.Option(False, "--dry-run", help="Run without side effects"),
     week: str = typer.Option(None, "--week", help="ISO week (e.g. 2026-W28) to run for"),
-    no_publish: bool = typer.Option(False, "--no-publish", help="Analyse and store only; no Doc entry or email draft (for backfills)")
+    no_publish: bool = typer.Option(False, "--no-publish", help="Analyse and store only; no Doc entry or email draft (for backfills)"),
+    force: bool = typer.Option(False, "--force", help="Run and deliver again even if this week's pulse was already delivered")
 ):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
     
@@ -85,6 +87,12 @@ def run(
     
     if not week:
         week = last_complete_week()
+
+    # One pulse per week: a second run for a delivered week (a late or backup
+    # scheduled run) stops here instead of rewriting the pulse and emailing again.
+    if not (dry_run or no_publish or force) and already_delivered(storage, week):
+        logger.info(f"{week}'s pulse was already delivered; nothing to do. Use --force to run it again.")
+        return
         
     run_id = f"run_{uuid.uuid4().hex}"
     logger.info(f"Starting pipeline run for {week} (run_id: {run_id})")
@@ -103,6 +111,13 @@ def run(
             logger.error(f"Run for {week} stopped at stage '{checkpoint.stage}' ({checkpoint.status}).")
             sys.exit(1)
     logger.info("Pipeline execution completed.")
+
+@app.command()
+def delivered(week: str = typer.Option(None, "--week", help="ISO week; default the last complete week")):
+    """Print true if the week's pulse was already delivered, else false (the weekly
+    workflow checks this first, so hourly retries stop once a week is done)."""
+    print("true" if already_delivered(Storage(), week or last_complete_week()) else "false")
+
 
 @app.command()
 def status():

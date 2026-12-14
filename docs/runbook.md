@@ -6,7 +6,7 @@
 
 | Workflow | When | What it does |
 |---|---|---|
-| `weekly-run.yml` | Mondays 06:00 UTC, or by hand (Actions → Weekly App Review Pulse → Run workflow) | Runs the pipeline for the week that just ended, publishes the Doc entry and Gmail draft, commits the refreshed dashboard snapshot |
+| `weekly-run.yml` | Mondays hourly 06:17–11:17 UTC, or by hand (Actions → Weekly App Review Pulse → Run workflow) | Runs the pipeline for the week that just ended, publishes the Doc entry and Gmail draft, commits the refreshed dashboard snapshot. Stops at once if the week was already delivered; tick **force** when running by hand to regenerate a delivered week (its Doc entry is replaced in place) |
 | `ci.yml` | Every push | Lint (ruff) and all tests |
 | `keep-awake.yml` | Every 8 hours | Opens the public dashboard so Streamlit doesn't put it to sleep |
 

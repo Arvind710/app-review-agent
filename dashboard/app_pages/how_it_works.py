@@ -29,7 +29,7 @@ def render(db: ReadOnlyDB, iso_week: str):
 
     st.markdown("## One weekly run")
     st.markdown(
-        "1. **Collect**: fetch new reviews from both stores (a GitHub Action, Mondays 06:00 UTC).\n"
+        "1. **Collect**: fetch new reviews from both stores (a GitHub Action, Monday mornings).\n"
         "2. **Clean**: drop reviews under 5 words, emoji-only and Hindi-script text; remove names, account "
         "numbers and phone numbers before anything is stored or sent to the LLM.\n"
         "3. **Group into themes**: keyword rules first; an LLM (Claude Sonnet 5.5) labels what's left. "

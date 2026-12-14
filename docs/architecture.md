@@ -4,7 +4,7 @@
 
 ## The weekly run
 
-A GitHub Action runs every Monday at 06:00 UTC (11:30 IST) and reports the week that just ended (Monday to Sunday).
+A GitHub Action runs every Monday morning and reports the week that just ended (Monday to Sunday). It is scheduled hourly from 06:17 to 11:17 UTC (11:47 to 16:47 IST), because GitHub can delay or drop a scheduled run and never retries one. The first run that gets through delivers the pulse; it records the week as delivered, so the later runs stop at their first step. Exactly one pulse and one email go out per week.
 
 ```mermaid
 flowchart LR

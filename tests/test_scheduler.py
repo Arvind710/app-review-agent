@@ -18,7 +18,14 @@ def test_github_actions_workflow_valid():
     assert "workflow_dispatch" in content["on"]
 
     cron_expr = content["on"]["schedule"][0]["cron"]
-    assert cron_expr == "0 6 * * 1", f"Expected weekly cron on Monday 06:00, got {cron_expr}"
+    # Mondays, hourly from 06:17 to 11:17 UTC: retries in case GitHub drops a scheduled run
+    assert cron_expr == "17 6-11 * * 1", f"Expected hourly Monday-morning cron, got {cron_expr}"
+    steps = content["jobs"]["run-pipeline"]["steps"]
+    names = [st.get("name", "") for st in steps]
+    check = names.index("Is this week's pulse still to deliver?")
+    for st in steps[check + 1:]:
+        if st.get("name") in ("Run pipeline", "Start MCP server (localhost only)", "Commit snapshot"):
+            assert st.get("if") == "steps.check.outputs.todo == 'true'", st["name"]
 
     steps = content["jobs"]["run-pipeline"]["steps"]
 

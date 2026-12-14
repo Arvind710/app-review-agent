@@ -1,8 +1,17 @@
 name: Weekly App Review Pulse
 "on":
+  # GitHub may delay or drop a scheduled run, and never retries one. So it tries
+  # every hour on Monday morning (11:47 to 16:47 IST); the first run that gets
+  # through delivers the pulse and the later ones find the week done and stop.
+  # :17 avoids the top of the hour, when GitHub's scheduler is busiest.
   schedule:
-    - cron: '0 6 * * 1'   # Mondays 06:00 UTC
+    - cron: '17 6-11 * * 1'   # Mondays 06:17 to 11:17 UTC
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Run and deliver again even if this week's pulse was already delivered"
+        type: boolean
+        default: false
 
 # Needs write access only to commit the refreshed, scrubbed dashboard snapshot.
 permissions:
@@ -43,17 +52,29 @@ jobs:
       - name: Seed DB from snapshot if cache is empty
         run: test -f app_review_insights.db || cp data/dashboard_snapshot.db app_review_insights.db
 
+      # One pulse per week: stop here if this week's pulse already went out.
+      - name: Is this week's pulse still to deliver?
+        id: check
+        run: |
+          if [ "${{ inputs.force }}" = "true" ]; then todo=true
+          elif [ "$(uv run python cli.py delivered | tail -n 1)" = "true" ]; then todo=false
+          else todo=true; fi
+          echo "todo=$todo" >> "$GITHUB_OUTPUT"
+          [ "$todo" = "false" ] && echo "This week's pulse was already delivered; nothing to do." || true
+
       # The Google Workspace MCP server runs on this runner, for this job only.
       # It is never reachable from the internet; the pipeline talks to it over
       # localhost with a bearer key, and both disappear when the job ends.
       # Allowlists pin it to the one pulse Doc and the one recipient.
       - name: Check out MCP server
+        if: steps.check.outputs.todo == 'true'
         uses: actions/checkout@v4
         with:
           repository: Arvind710/google-workspace-mcp-server
           path: mcp-server
 
       - name: Start MCP server (localhost only)
+        if: steps.check.outputs.todo == 'true'
         working-directory: mcp-server
         env:
           GOOGLE_TOKEN_JSON: ${{ secrets.GOOGLE_TOKEN_JSON }}
@@ -73,6 +94,7 @@ jobs:
           echo "MCP server did not start"; cat ../mcp-server.log; exit 1
 
       - name: Run pipeline
+        if: steps.check.outputs.todo == 'true'
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -81,19 +103,22 @@ jobs:
           GMAIL_MCP_ENDPOINT: http://127.0.0.1:8000
           RECIPIENT_EMAIL: ${{ secrets.RECIPIENT_EMAIL }}
           GOOGLE_DOC_ID: ${{ secrets.GOOGLE_DOC_ID }}
-        run: uv run python cli.py run
+        run: uv run python cli.py run ${{ inputs.force && '--force' || '' }}
 
       - name: MCP server log (on failure)
         if: failure()
         run: cat mcp-server.log || true
 
       - name: Refresh dashboard tables
+        if: steps.check.outputs.todo == 'true'
         run: uv run python -m dashboard.postrun
 
       - name: Rebuild public dashboard snapshot
+        if: steps.check.outputs.todo == 'true'
         run: uv run python scripts/make_snapshot.py
 
       - name: Commit snapshot
+        if: steps.check.outputs.todo == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

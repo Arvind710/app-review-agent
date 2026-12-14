@@ -20,7 +20,7 @@ from app_review_insights.summarize.models import WeeklyNote
 from app_review_insights.llm.groq_client import GroqClient
 from app_review_insights.publish.docs_mcp import DocsPublisher, DocsClient
 from app_review_insights.publish.gmail_mcp import GmailDraftCreator, GmailClient
-from app_review_insights.publish.idempotency import IdempotencyManager
+from app_review_insights.publish.idempotency import IdempotencyManager, mark_delivered
 from app_review_insights.llm.errors import GroqBudgetExceeded
 from app_review_insights.publish.email_prompt import generate_email_content
 
@@ -263,6 +263,8 @@ class Pipeline:
 
         if not dry_run:
             self.run_manager.advance_stage(checkpoint, "done")
+            if publish:
+                mark_delivered(self.storage, iso_week, run_id, datetime.now(timezone.utc).isoformat())
             
             # Generate run summary
             filter_counts = self.storage.get_filter_audit_counts_since(start_time)

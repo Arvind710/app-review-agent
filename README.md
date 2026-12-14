@@ -71,7 +71,7 @@ flowchart LR
     E --> G[Dashboard]
 ```
 
-A GitHub Action runs every Monday at 06:00 UTC. Reviews are cleaned and stripped of names and account numbers before anything is stored or sent to an LLM. Themes come from keyword matching, with Claude Sonnet 5.5 labelling what the keywords miss. Code counts each theme and compares it with its own 12-week average; Claude groups the complaints into specific problems and writes the actions. The pulse is published and emailed through a separate [MCP server](https://github.com/Arvind710/google-workspace-mcp-server) that can only write to the one pulse Doc and email the team. It costs about $0.05 to $0.10 a week.
+A GitHub Action runs every Monday morning, retrying hourly if GitHub skips a run, and delivers exactly one pulse per week. Reviews are cleaned and stripped of names and account numbers before anything is stored or sent to an LLM. Themes come from keyword matching, with Claude Sonnet 5.5 labelling what the keywords miss. Code counts each theme and compares it with its own 12-week average; Claude groups the complaints into specific problems and writes the actions. The pulse is published and emailed through a separate [MCP server](https://github.com/Arvind710/google-workspace-mcp-server) that can only write to the one pulse Doc and email the team. It costs about $0.05 to $0.10 a week.
 
 Details: [architecture](docs/architecture.md) · [runbook](docs/runbook.md).
 
